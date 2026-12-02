@@ -64,7 +64,6 @@
 >>#### UART 接收 FSM
 >>>```mermaid
 >>>stateDiagram-v2
->>>    [*] --> IDLE
 >>>    IDLE --> START_BIT : 偵測到下降緣
 >>>    START_BIT --> DATA_BITS : 半個位元後取樣仍為 0
 >>>    START_BIT --> IDLE : 半個位元後取樣不為 0
