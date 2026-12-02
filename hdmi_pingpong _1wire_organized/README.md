@@ -30,6 +30,7 @@
 >>>   A["主板更新球拍、球座標與比分"] --> B["主板組合 56 位元封包內容"]
 >>>    B --> C["主板經 GPIO14 傳送封包"]
 >>>    C --> D["從板接收並驗證封包"]
+>>>    E --> F
 >>>    D --> E["從板儲存主板的遊戲狀態"]
 >>>    D --> F["從板等待 12 個位元時間"]
 >>>    F --> G["從板經 GPIO14 回傳按鍵"]
@@ -49,9 +50,7 @@
 >>>    state "ACK_LOW → ACK_RISE → ACK_HIGH → ACK_FALL" as ACK
 >>>    state "STOP_LOW → STOP_RISE → STOP_HIGH" as STP
 >>>    state "NEXT_REG" as NEXT
->>>    state "FINISH" as DONE
 >>>
->>>    [*] --> PWR
 >>>    PWR --> ST : 等待約 10 ms
 >>>    ST --> BIT : 發出 START
 >>>    BIT --> BIT : 本位元組還有位元
@@ -61,7 +60,6 @@
 >>>    STP --> NEXT : 發出 STOP
 >>>    NEXT --> ST : 寫入成功且還有設定項目
 >>>    NEXT --> PWR : 寫入失敗，等待後重試
->>>    NEXT --> DONE : 最後一筆設定寫入成功
 >>>```
 >
 >>#### UART 接收 FSM
