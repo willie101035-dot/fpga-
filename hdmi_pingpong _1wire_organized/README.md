@@ -74,11 +74,11 @@
 >>>    STOP_BIT --> IDLE : 停止位元取樣完成
 >>>```
 >> ### tspec
->>><img width="1520" height="346" alt="wavedrom" src="https://github.com/user-attachments/assets/b8fe1f58-3e54-47d0-8e32-71c23d22c19c" />
+>>><img width="1740" height="466" alt="wavedrom" src="https://github.com/user-attachments/assets/97483a59-2cca-4227-9899-2bf4ba6afd9e" />
 >
 > ## 模擬結果
 >> 波形圖
->> <img width="1555" height="797" alt="image" src="https://github.com/user-attachments/assets/530fa287-a99f-4790-9997-b219099493ba" />
+>> <img width="1537" height="780" alt="image" src="https://github.com/user-attachments/assets/d1b109c4-b558-439f-b2aa-fc3b83a3f3a2" />
 >
 >## 專案模組架構
 >>| 模組 | 主要作用 |
