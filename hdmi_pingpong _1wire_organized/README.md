@@ -22,28 +22,65 @@
 >>>  ##### sub_moudle_sync
 >>><img width="834" height="258" alt="未命名绘图-第 6 页 drawio" src="https://github.com/user-attachments/assets/494ec967-46ba-4ab1-b9bc-74383222873f" />
 >>> 
->>> ### tspec
->>><img width="1520" height="346" alt="wavedrom" src="https://github.com/user-attachments/assets/b8fe1f58-3e54-47d0-8e32-71c23d22c19c" />
 >>### AOV 圖
->> ```mermaid
->>flowchart TD
->>    A["主板更新球拍、球座標與比分"] --> B["主板組合 56 位元封包內容"]
->>    B --> C["主板經 GPIO14 傳送封包"]
->>    C --> D["從板接收並驗證封包"]
->>    D --> E["從板儲存主板的遊戲狀態"]
->>    D --> F["從板等待 12 個位元時間"]
->>    F --> G["從板經 GPIO14 回傳按鍵"]
->>    G --> H["主板接收並驗證回覆"]
->>    H --> I["主板儲存從板按鍵"]
->>```
+>>
+>>> ```mermaid
+>>> flowchart TD
+>>>   A["主板更新球拍、球座標與比分"] --> B["主板組合 56 位元封包內容"]
+>>>    B --> C["主板經 GPIO14 傳送封包"]
+>>>    C --> D["從板接收並驗證封包"]
+>>>    D --> E["從板儲存主板的遊戲狀態"]
+>>>    D --> F["從板等待 12 個位元時間"]
+>>>    F --> G["從板經 GPIO14 回傳按鍵"]
+>>>    G --> H["主板接收並驗證回覆"]
+>>>    H --> I["主板儲存從板按鍵"]
+>>>```
 >
-
-
+>>### FSM
+>>#### ADV7511 
+>>>```mermaid
+>>>stateDiagram-v2
+>>>    direction TB
+>>>    state "WAIT_POWER" as PWR
+>>>    state "START_A → START_B" as ST
+>>>    state "BIT_LOW → BIT_RISE → BIT_HIGH → BIT_FALL" as BIT
+>>>    state "ACK_LOW → ACK_RISE → ACK_HIGH → ACK_FALL" as ACK
+>>>    state "STOP_LOW → STOP_RISE → STOP_HIGH" as STP
+>>>    state "NEXT_REG" as NEXT
+>>>    state "FINISH" as DONE
+>>>
+>>>    [*] --> PWR
+>>>    PWR --> ST : 等待約 10 ms
+>>>    ST --> BIT : 發出 START
+>>>    BIT --> BIT : 本位元組還有位元
+>>>    BIT --> ACK : bit 0 送完
+>>>    ACK --> BIT : 收到 ACK 且還有下一個位元組
+>>>    ACK --> STP : 第三個位元組送完或未收到 ACK
+>>>    STP --> NEXT : 發出 STOP
+>>>    NEXT --> ST : 寫入成功且還有設定項目
+>>>    NEXT --> PWR : 寫入失敗，等待後重試
+>>>    NEXT --> DONE : 最後一筆設定寫入成功
+>>>```
+>
+>>#### UART 接收 FSM
+>>>```mermaid
+>>>stateDiagram-v2
+>>>    [*] --> IDLE
+>>>    IDLE --> START_BIT : 偵測到下降緣
+>>>    START_BIT --> DATA_BITS : 半個位元後取樣仍為 0
+>>>    START_BIT --> IDLE : 半個位元後取樣不為 0
+>>>    DATA_BITS --> DATA_BITS : 每隔一個位元時間取樣，直到 bit 6
+>>>    DATA_BITS --> STOP_BIT : 已取樣 bit 7
+>>>    STOP_BIT --> IDLE : 停止位元取樣完成
+>>>```
+>> ### tspec
+>>><img width="1520" height="346" alt="wavedrom" src="https://github.com/user-attachments/assets/b8fe1f58-3e54-47d0-8e32-71c23d22c19c" />
+>
 > ## 模擬結果
 >> 波形圖
 >> <img width="1555" height="797" alt="image" src="https://github.com/user-attachments/assets/530fa287-a99f-4790-9997-b219099493ba" />
-
->### 專案模組架構
+>
+>## 專案模組架構
 >>| 模組 | 主要作用 |
 >>|---|---|
 >>| `top_module` | 系統頂層。整合像素時脈、板載按鍵、主從角色、單線 UART、遊戲邏輯和 HDMI 輸出。 |
@@ -151,11 +188,20 @@
 >>>| `link_io` | `link_io` | GPIO14 的開漏控制。傳送 `0` 時拉低，傳送 `1`、接收或閒置時釋放為 `Z`，由上拉維持高電位。 |
 >>
 >
-            
-| 原始檔 | 用途 |
-|---|---|
-| [top_module.vhd](https://github.com/willie101035-dot/fpga-/blob/main/hdmi_pingpong%20_1wire_organized/HDL/%20top_module.md) | 時脈、按鍵同步、封包組合、HDMI 資料輸出 |
-| [link_serial.vhd](https://github.com/willie101035-dot/fpga-/blob/main/hdmi_pingpong%20_1wire_organized/HDL/%20link_serial.md) | `uart_packet` 負責封包編解碼和 TX/RX，`link_serial` 負責單線換向 |
-| [sub_moudle_game.vhd](https://github.com/willie101035-dot/fpga-/blob/main/hdmi_pingpong%20_1wire_organized/HDL/%20sub_moudle_game.md) | 主板計算碰撞與比分，從板套用主板狀態，兩板各自繪圖 |
-| [sub_moudle_sync.vhd](https://github.com/willie101035-dot/fpga-/blob/main/hdmi_pingpong%20_1wire_organized/HDL/%20sub_moudle_sync.md) | 水平與垂直像素計數、同步訊號 |
-| [adv7511_init.vhd](https://github.com/willie101035-dot/fpga-/blob/main/hdmi_pingpong%20_1wire_organized/HDL/adv7511_init.md) | 經 I²C 初始化 HDMI 發射晶片 |
+>>## 使用的腳位
+>>>|腳位|用途|
+>>>|---|---|
+>>>|GPIO 14|雙向訊號的傳輸|
+>>>|SW0|主板、從板的切換|
+>>>|BTN U|球拍的上移|
+>>>|BTN D|球拍的下移|
+>>>|BTN C|reset(遊戲的重置)|
+>
+>>RTL(VHD)            
+>>>| 原始檔 | 用途 |
+>>>|---|---|
+>>>| [top_module.vhd](https://github.com/willie101035-dot/fpga-/blob/main/hdmi_pingpong%20_1wire_organized/HDL/%20top_module.md) | 時脈、按鍵同步、封包組合、HDMI 資料輸出 |
+>>>| [link_serial.vhd](https://github.com/willie101035-dot/fpga-/blob/main/hdmi_pingpong%20_1wire_organized/HDL/%20link_serial.md) | `uart_packet` 負責封包編解碼和 TX/RX，`link_serial` 負責單線換向 |
+>>>| [sub_moudle_game.vhd](https://github.com/willie101035-dot/fpga-/blob/main/hdmi_pingpong%20_1wire_organized/HDL/%20sub_moudle_game.md) | 主板計算碰撞與比分，從板套用主板狀態，兩板各自繪圖 |
+>>>| [sub_moudle_sync.vhd](https://github.com/willie101035-dot/fpga-/blob/main/hdmi_pingpong%20_1wire_organized/HDL/%20sub_moudle_sync.md) | 水平與垂直像素計數、同步訊號 |
+>>>| [adv7511_init.vhd](https://github.com/willie101035-dot/fpga-/blob/main/hdmi_pingpong%20_1wire_organized/HDL/adv7511_init.md) | 經 I²C 初始化 HDMI 發射晶片 |
