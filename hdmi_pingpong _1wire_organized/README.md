@@ -24,7 +24,18 @@
 >>> 
 >>> ### tspec
 >>><img width="1520" height="346" alt="wavedrom" src="https://github.com/user-attachments/assets/b8fe1f58-3e54-47d0-8e32-71c23d22c19c" />
->>
+>>### AOV 圖
+>> ```mermaid
+>>flowchart TD
+>>    A["主板更新球拍、球座標與比分"] --> B["主板組合 56 位元封包內容"]
+>>    B --> C["主板經 GPIO14 傳送封包"]
+>>    C --> D["從板接收並驗證封包"]
+>>    D --> E["從板儲存主板的遊戲狀態"]
+>>    D --> F["從板等待 12 個位元時間"]
+>>    F --> G["從板經 GPIO14 回傳按鍵"]
+>>    G --> H["主板接收並驗證回覆"]
+>>    H --> I["主板儲存從板按鍵"]
+>>```
 >
 
 
