@@ -401,4 +401,6 @@ begin
 end architecture rtl;
 ```
 ## FPGA板
-[https://github.com/user-attachments/assets/4252a5e2-fb82-4c43-b9d9-31827bc85ec6](https://github-production-user-asset-6210df.s3.amazonaws.com/245247465/544096676-4252a5e2-fb82-4c43-b9d9-31827bc85ec6.mp4?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAVCODYLSA53PQK4ZA%2F20261215%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261215T221010Z&X-Amz-Expires=300&X-Amz-Signature=987210ebfc82d1a802572ad1bd7037819978381978f3cc1f807e0149dc4fe724&X-Amz-SignedHeaders=host&response-content-type=video%2Fmp4)
+https://github.com/user-attachments/assets/a7b5c4d1-14c0-4275-a67d-6474dd74c113
+
+
