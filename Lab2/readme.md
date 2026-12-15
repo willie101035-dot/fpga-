@@ -400,3 +400,5 @@ begin
 
 end architecture rtl;
 ```
+## FPGA板
+https://github.com/user-attachments/assets/4252a5e2-fb82-4c43-b9d9-31827bc85ec6
