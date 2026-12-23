@@ -1,457 +1,382 @@
 # VGA_pingpong_ball
 
 ## 程式碼
-### top_moudle
 
 ```vhdl
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
-use IEEE.NUMERIC_STD.ALL;
 
-entity top_module is
-    Port (
-        clk   : in  STD_LOGIC;                    -- 接收板載 100MHz 時脈
-        rst         : in  STD_LOGIC;                    -- 重置訊號
-        btn_p1_up   : in  STD_LOGIC;
-        btn_p1_down : in  STD_LOGIC;
-        btn_p2_up   : in  STD_LOGIC;
-        btn_p2_down : in  STD_LOGIC;
-        hsync       : out STD_LOGIC;
-        vsync       : out STD_LOGIC;
-        vga_rgb     : out STD_LOGIC_VECTOR(11 downto 0)
+entity vga_pingpong is
+    port (
+        clk         : in  std_logic;
+        rst         : in  std_logic;
+
+        btn_p1_up   : in  std_logic;
+        btn_p1_down : in  std_logic;
+        btn_p2_up   : in  std_logic;
+        btn_p2_down : in  std_logic;
+
+        vga_hsync   : out std_logic;
+        vga_vsync   : out std_logic;
+        vga_r       : out std_logic_vector(3 downto 0);
+        vga_g       : out std_logic_vector(3 downto 0);
+        vga_b       : out std_logic_vector(3 downto 0)
     );
-end top_module;
+end entity;
 
-architecture Structural of top_module is
+architecture RTL of vga_pingpong is
+    constant H_VISIBLE : integer := 640;
+    constant V_VISIBLE : integer := 480;
+    constant H_TOTAL   : integer := 800;
+    constant V_TOTAL   : integer := 525;
 
-    component sub_moudle_sync is
-        port(
-            clk_25MHz        : in  STD_LOGIC;
-            rst              : in  STD_LOGIC;
-            hsync            : out STD_LOGIC;
-            vsync            : out STD_LOGIC;
-            disp_en_internal : out STD_LOGIC;
-            pixel_x          : out integer range 0 to 799;
-            pixel_y          : out integer range 0 to 524
-        );
-    end component;
+    constant P1_X      : integer := 20;
+    constant P2_X      : integer := 610;
+    constant PADDLE_W  : integer := 10;
+    constant PADDLE_H  : integer := 60;
+    constant BALL_SIZE : integer := 8;
 
-    component sub_moudle_game is
-        Port (
-            clk_25MHz        : in  STD_LOGIC;
-            rst              : in  STD_LOGIC;
-            disp_en_internal : in  STD_LOGIC;
-            pixel_x          : in  INTEGER range 0 to 799;
-            pixel_y          : in  INTEGER range 0 to 524;
-            btn_p1_up        : in  STD_LOGIC;
-            btn_p1_down      : in  STD_LOGIC;
-            btn_p2_up        : in  STD_LOGIC;
-            btn_p2_down      : in  STD_LOGIC;
-            rgb              : out STD_LOGIC_VECTOR(11 downto 0)
-        );
-    end component;
+    constant PADDLE_CENTER : integer := (V_VISIBLE - PADDLE_H) / 2;
+    constant BALL_CENTER_X : integer := (H_VISIBLE - BALL_SIZE) / 2;
+    constant BALL_CENTER_Y : integer := (V_VISIBLE - BALL_SIZE) / 2;
 
-    -- 內部除頻訊號 (把 100MHz 除頻成真正的 25MHz)
-    signal clk_25MHz : STD_LOGIC := '0';
-    signal clk_cnt    : unsigned(1 downto 0) := "00";00 01 10 11
-    signal disp_en_internal : STD_LOGIC;
-    signal pixel_x          : INTEGER range 0 to 799;
-    signal pixel_y          : INTEGER range 0 to 524;
+    subtype paddle_y_t is integer range 0 to V_VISIBLE - PADDLE_H;
+    subtype ball_x_t is integer range 0 to H_VISIBLE - BALL_SIZE;
+    subtype ball_y_t is integer range 0 to V_VISIBLE - BALL_SIZE;
+    subtype velocity_t is integer range -2 to 2;
+    subtype score_t is integer range 0 to 99;
+    subtype rgb_t is std_logic_vector(11 downto 0);
+
+    type ball_next_t is record
+        x        : ball_x_t;
+        y        : ball_y_t;
+        dx       : velocity_t;
+        dy       : velocity_t;
+        p1_point : std_logic;
+        p2_point : std_logic;
+    end record;
+
+    signal pix_div  : integer range 0 to 3 := 0;
+    signal pixel_ce : std_logic;
+    signal frame_ce : std_logic;
+    signal h_count  : integer range 0 to H_TOTAL - 1 := 0;
+    signal v_count  : integer range 0 to V_TOTAL - 1 := 0;
+
+    signal btn_meta : std_logic_vector(3 downto 0) := "0000";
+    signal btn_sync : std_logic_vector(3 downto 0) := "0000";
+
+    signal p1_y   : paddle_y_t := PADDLE_CENTER;
+    signal p2_y   : paddle_y_t := PADDLE_CENTER;
+    signal ball_x : ball_x_t := BALL_CENTER_X;
+    signal ball_y : ball_y_t := BALL_CENTER_Y;
+    signal dx     : velocity_t := 2;
+    signal dy     : velocity_t := 2;
+    signal score1 : score_t := 0;
+    signal score2 : score_t := 0;
+    signal ball_next : ball_next_t;
+
+    signal rgb : rgb_t;
+
+    function move_paddle(
+        pos      : paddle_y_t;
+        up_btn   : std_logic;
+        down_btn : std_logic
+    ) return paddle_y_t is
+    begin
+        if up_btn = '1' and pos >= 10 then
+            return pos - 4;
+        elsif down_btn = '1' and pos + PADDLE_H <= V_VISIBLE - 10 then
+            return pos + 4;
+        end if;
+        return pos;
+    end function;
+
+    function digit_mask(n : integer) return std_logic_vector is
+    begin
+        case n is
+            when 0 => return "1111110";
+            when 1 => return "0110000";
+            when 2 => return "1101101";
+            when 3 => return "1111001";
+            when 4 => return "0110011";
+            when 5 => return "1011011";
+            when 6 => return "1011111";
+            when 7 => return "1110000";
+            when 8 => return "1111111";
+            when 9 => return "1111011";
+            when others => return "0000000";
+        end case;
+    end function;
+
+    function digit_on(n, x, y : integer) return boolean is
+        variable d : std_logic_vector(6 downto 0);
+    begin
+        if x < 0 or x >= 24 or y < 0 or y >= 40 then
+            return false;
+        end if;
+
+        d := digit_mask(n);
+        return
+            (d(6) = '1' and x >= 4  and x < 20 and y < 4) or
+            (d(5) = '1' and x >= 20 and y >= 4  and y < 18) or
+            (d(4) = '1' and x >= 20 and y >= 22 and y < 36) or
+            (d(3) = '1' and x >= 4  and x < 20 and y >= 36) or
+            (d(2) = '1' and x < 4   and y >= 22 and y < 36) or
+            (d(1) = '1' and x < 4   and y >= 4  and y < 18) or
+            (d(0) = '1' and x >= 4  and x < 20 and y >= 18 and y < 22);
+    end function;
 
 begin
+    -- VGA timing uses a clock enable on the 100 MHz clock.
+    pixel_ce <= '1' when pix_div = 3 else '0';
+    frame_ce <= '1' when pixel_ce = '1' and
+                         h_count = 0 and v_count = V_VISIBLE else '0';
 
-    process(clk_25MHz)
-    begin
-        if rising_edge(clk) then
-            clk_cnt <= clk_cnt + 1;
-        end if;
-    end process;
-    
-    process(clk, rst)
+    p_pixel_div : process(clk, rst)
     begin
         if rst = '1' then
-            clk_cnt <= (others => '0');
+            pix_div <= 0;
         elsif rising_edge(clk) then
-            clk_cnt <= clk_cnt + 1;
+            if pix_div = 3 then
+                pix_div <= 0;
+            else
+                pix_div <= pix_div + 1;
+            end if;
         end if;
     end process;
 
-	process(clk, rst)
+    p_h_count : process(clk, rst)
     begin
         if rst = '1' then
-            clk_25MHz <= '0';
+            h_count <= 0;
         elsif rising_edge(clk) then
-            clk_25MHz <= clk_cnt(1); 
-        end if;
-    end process;
-
-    u_sync : sub_moudle_sync
-        port map (
-            clk_25MHz        => clk_25MHz,  -- 傳入 25MHz
-            rst              => rst,
-            hsync            => hsync,
-            vsync            => vsync,
-            disp_en_internal => disp_en_internal,
-            pixel_x          => pixel_x,
-            pixel_y          => pixel_y
-        );
-
-    u_game : sub_moudle_game
-        port map (
-            clk_25MHz        => clk_25MHz,  -- 傳入 25MHz
-            rst              => rst,
-            disp_en_internal => disp_en_internal,
-            pixel_x          => pixel_x,
-            pixel_y          => pixel_y,
-            btn_p1_up        => btn_p1_up,
-            btn_p1_down      => btn_p1_down,
-            btn_p2_up        => btn_p2_up,
-            btn_p2_down      => btn_p2_down,
-            rgb              => vga_rgb
-        );
-
-end Structural;
-```
-### sub_moudle_sync
-```vhdl
-library IEEE;
-use IEEE.STD_LOGIC_1164.ALL;
-use IEEE.NUMERIC_STD.ALL;
-
-entity sub_moudle_sync is
-	port(
-		clk_25MHz : in STD_LOGIC;
-		rst : in STD_LOGIC;
-		hsync : out STD_LOGIC;
-		vsync : out STD_LOGIC;
-		disp_en_internal : out STD_LOGIC;
-		pixel_x : out integer range 0 to 799;
-		pixel_y : out integer range 0 to 524
-	);
-end sub_moudle_sync;
-
-architecture Behavioral of sub_moudle_sync is
-	constant HD : integer := 640;
-    constant HF : integer := 16;  
-    constant HS : integer := 96;  
-    constant HB : integer := 48;  
-    constant HT : integer := 800; 
-
-    constant VD : integer := 480; 
-    constant VF : integer := 10;  
-    constant VS : integer := 2;   
-    constant VB : integer := 33;  
-    constant VT : integer := 525; 
-	
-	signal h_count : integer range 0 to HT-1 := 0;
-    signal v_count : integer range 0 to VT-1 := 0;
-	
-begin
-
-	process(clk_25MHz,rst)
-	begin
-		if rst = '1' then
-			h_count <= 0;
-		elsif rising_edge (clk_25MHz) then
-			if h_count = (HT-1) then
-				h_count <= 0;
-			else
-				h_count <= h_count + 1;
-			end if;
-		end if;
-	end process;
-	
-	process(clk_25MHz,rst)
-	begin
-		if rst = '1' then
-			v_count <= 0;
-		elsif rising_edge(clk_25MHz) then
-			if h_count = (HT-1) then
-				if v_count = (VT-1) then
-					v_count <= 0;
-				else
-					v_count <= v_count + 1;
-				end if;
-			end if;
-		end if;
-	end process;
-	
-	process(clk_25MHz,rst)
-	begin
-		if rst = '1' then
-			hsync <= '0';
-		elsif rising_edge(clk_25MHz) then
-			if (h_count >= HD + HF) and (h_count < HD + HF +HS ) then
-				hsync <= '1' ;
-			else
-				hsync <= '0';
-			end if;
-		end if;
-	end process;
-	
-	process(clk_25MHz,rst)
-	begin
-		if rst = '1' then
-			vsync <= '0';
-		elsif rising_edge(clk_25MHz) then
-			if (v_count >= VD + VF) and (v_count < VD + VF +VS ) then
-				vsync <= '1' ;
-			else
-				vsync <= '0';
-			end if;
-		end if;
-	end process;
-	
-	process(clk_25MHz,rst)
-	begin
-		if rst = '1' then
-			disp_en_internal <= '0' ;
-		elsif rising_edge(clk_25MHz) then
-			if (h_count < HD) and (v_count < VD) then
-				disp_en_internal <= '1';
-			else
-				disp_en_internal <= '0' ;
-			end if;
-		end if;
-	end process;
-	
-	pixel_x <= h_count;
-	pixel_y <= v_count;
-	
-end Behavioral;
-```
-### sub_moudle_game
-```vhdl
-library IEEE;
-use IEEE.STD_LOGIC_1164.ALL;
-use IEEE.NUMERIC_STD.ALL; -- 修正：補上句點
-
-entity sub_moudle_game is
-    Port (
-        clk_25MHz        : in  STD_LOGIC;
-        rst              : in  STD_LOGIC;        -- 高準位觸發重置 (Active-High)
-        disp_en_internal : in  STD_LOGIC;
-        pixel_x          : in  INTEGER range 0 to 799;
-        pixel_y          : in  INTEGER range 0 to 524;
-        btn_p1_up        : in  STD_LOGIC;
-        btn_p1_down      : in  STD_LOGIC;
-        btn_p2_up        : in  STD_LOGIC;
-        btn_p2_down      : in  STD_LOGIC;
-        rgb              : out STD_LOGIC_VECTOR(11 downto 0)
-    );
-end sub_moudle_game;
-
-architecture Behavioral of sub_moudle_game is
-    -- 常量宣告
-    constant MAX_X    : integer := 640; -- 補上 MAX_X 宣告
-    constant MAX_Y    : integer := 480;
-    constant MIN_Y    : integer := 0;
-
-    constant PADDLE_W : integer := 10;
-    constant PADDLE_H : integer := 60;
-    constant BALL_SIZE: integer := 8;
-
-    constant P1_X     : integer := 20;
-    constant P2_X     : integer := 610;
-
-    -- 球拍位置訊號
-    signal p1_y : integer range 0 to MAX_Y := 210;
-    signal p2_y : integer range 0 to MAX_Y := 210;
-    
-    -- 球體位置與速度訊號
-    signal ball_x      : integer range -100 to 800 := 316;
-    signal ball_y      : integer range -100 to 800 := 236;
-    signal ball_x_next : integer range -100 to 800; -- 補上訊號宣告
-    signal ball_y_next : integer range -100 to 800; -- 補上訊號宣告
-    
-    signal ball_dx     : integer := 2;
-    signal ball_dy     : integer := 2;
-
-    signal frame_tick  : std_logic;
-
-begin
-
-    ------------------------------------------------------------------
-    -- 1. Frame Tick 產生器 (每幀 60Hz 觸發一次更新)
-    ------------------------------------------------------------------
-    process(clk_25MHz, rst)
-    begin
-        if rst = '1' then
-            frame_tick <= '0';
-        elsif rising_edge(clk_25MHz) then
-            if (pixel_x = 0) and (pixel_y = 0) then
-                frame_tick <= '1';
-            else
-                frame_tick <= '0';
-            end if;
-        end if;
-    end process;
-
-    ------------------------------------------------------------------
-    -- 2. P1 與 P2 球拍移動邏輯
-    ------------------------------------------------------------------
-    -- P1 球拍
-    process(clk_25MHz, rst)
-    begin
-        if rst = '1' then
-            p1_y <= 210;
-        elsif rising_edge(clk_25MHz) then
-            if frame_tick = '1' then
-                if (btn_p1_up = '1') and (p1_y >= 10) then
-                    p1_y <= p1_y - 4;
-                elsif (btn_p1_down = '1') and (p1_y + PADDLE_H <= MAX_Y - 10) then
-                    p1_y <= p1_y + 4;
-                end if;
-            end if;
-        end if;
-    end process;
-
-    -- P2 球拍
-    process(clk_25MHz, rst)
-    begin
-        if rst = '1' then
-            p2_y <= 210;
-        elsif rising_edge(clk_25MHz) then
-            if frame_tick = '1' then
-                if (btn_p2_up = '1') and (p2_y >= 10) then
-                    p2_y <= p2_y - 4;
-                elsif (btn_p2_down = '1') and (p2_y + PADDLE_H <= MAX_Y - 10) then
-                    p2_y <= p2_y + 4;
-                end if;
-            end if;
-        end if;
-    end process;
-
-    ------------------------------------------------------------------
-    -- 3. 組合邏輯：預算下一幀的球體座標 (ball_x_next / ball_y_next)
-    ------------------------------------------------------------------
-    process(rst, ball_y, ball_dy)
-    begin 
-        if rst = '1' then
-            ball_y_next <= 236;
-        else 
-            ball_y_next <= ball_y + ball_dy;
-        end if;
-    end process;
-
-    process(rst, ball_x, ball_dx)
-    begin 
-        if rst = '1' then
-            ball_x_next <= 316;
-        else
-            ball_x_next <= ball_x + ball_dx;
-        end if;
-    end process;
-
-    ------------------------------------------------------------------
-    -- 4. 時序邏輯：更新球體 X, Y 座標與出界重置
-    ------------------------------------------------------------------
-    -- Y 軸位置更新
-    process(clk_25MHz, rst)
-    begin 
-        if rst = '1' then
-            ball_y <= 236;
-        elsif rising_edge(clk_25MHz) then 
-            if frame_tick = '1' then
-                if (ball_x_next + BALL_SIZE <= MAX_X) and (ball_x_next >= 0) then
-                    ball_y <= ball_y_next;
+            if pixel_ce = '1' then
+                if h_count = H_TOTAL - 1 then
+                    h_count <= 0;
                 else
-                    ball_y <= 236; -- 出界時回歸中央
+                    h_count <= h_count + 1;
                 end if;
             end if;
         end if;
     end process;
 
-    -- X 軸位置更新
-    process(clk_25MHz, rst)
+    p_v_count : process(clk, rst)
     begin
         if rst = '1' then
-            ball_x <= 316;
-        elsif rising_edge(clk_25MHz) then 
-            if frame_tick = '1' then
-                if (ball_x_next + BALL_SIZE <= MAX_X) and (ball_x_next >= 0) then
-                    ball_x <= ball_x_next;
+            v_count <= 0;
+        elsif rising_edge(clk) then
+            if pixel_ce = '1' and h_count = H_TOTAL - 1 then
+                if v_count = V_TOTAL - 1 then
+                    v_count <= 0;
                 else
-                    ball_x <= 316; -- 出界時回歸中央
+                    v_count <= v_count + 1;
                 end if;
             end if;
         end if;
     end process;
 
-    ------------------------------------------------------------------
-    -- 5. 球體碰撞反彈邏輯 (Y 軸牆壁 & X 軸球拍)
-    ------------------------------------------------------------------
-    -- Y 軸上下牆壁反彈
-    process(clk_25MHz, rst)
-    begin 
+    vga_hsync <= '0' when h_count >= 656 and h_count < 752 else '1';
+    vga_vsync <= '0' when v_count >= 490 and v_count < 492 else '1';
+
+    p_btn_meta : process(clk, rst)
+    begin
         if rst = '1' then
-            ball_dy <= 2;
-        elsif rising_edge(clk_25MHz) then 
-            if frame_tick = '1' then
-                if (ball_y_next <= MIN_Y) and (ball_dy < 0) then
-                    ball_dy <= 2;
-                elsif (ball_y_next + BALL_SIZE >= MAX_Y) and (ball_dy > 0) then 
-                    ball_dy <= -2;
+            btn_meta <= "0000";
+        elsif rising_edge(clk) then
+            btn_meta <= btn_p1_up & btn_p1_down & btn_p2_up & btn_p2_down;
+        end if;
+    end process;
+
+    p_btn_sync : process(clk, rst)
+    begin
+        if rst = '1' then
+            btn_sync <= "0000";
+        elsif rising_edge(clk) then
+            btn_sync <= btn_meta;
+        end if;
+    end process;
+
+    -- The game updates once per frame, during vertical blanking.
+    p_p1_y : process(clk, rst)
+    begin
+        if rst = '1' then
+            p1_y <= PADDLE_CENTER;
+        elsif rising_edge(clk) then
+            if frame_ce = '1' then
+                p1_y <= move_paddle(p1_y, btn_sync(3), btn_sync(2));
+            end if;
+        end if;
+    end process;
+
+    p_p2_y : process(clk, rst)
+    begin
+        if rst = '1' then
+            p2_y <= PADDLE_CENTER;
+        elsif rising_edge(clk) then
+            if frame_ce = '1' then
+                p2_y <= move_paddle(p2_y, btn_sync(1), btn_sync(0));
+            end if;
+        end if;
+    end process;
+
+    p_ball_next : process(ball_x, ball_y, dx, dy, p1_y, p2_y)
+        variable nx, ny : integer;
+        variable vx, vy : velocity_t;
+        variable point1, point2 : std_logic;
+    begin
+        nx := ball_x + dx;
+        ny := ball_y + dy;
+        vx := dx;
+        vy := dy;
+        point1 := '0';
+        point2 := '0';
+
+        if ny <= 0 and dy < 0 then
+            ny := 0;
+            vy := 2;
+        elsif ny + BALL_SIZE >= V_VISIBLE and dy > 0 then
+            ny := V_VISIBLE - BALL_SIZE;
+            vy := -2;
+        end if;
+
+        if dx > 0 and ball_x + BALL_SIZE <= P2_X and
+           nx + BALL_SIZE >= P2_X and
+           ny + BALL_SIZE > p2_y and ny < p2_y + PADDLE_H then
+            nx := P2_X - BALL_SIZE;
+            vx := -2;
+        elsif dx < 0 and ball_x >= P1_X + PADDLE_W and
+              nx <= P1_X + PADDLE_W and
+              ny + BALL_SIZE > p1_y and ny < p1_y + PADDLE_H then
+            nx := P1_X + PADDLE_W;
+            vx := 2;
+        end if;
+
+        if nx + BALL_SIZE > H_VISIBLE then
+            point1 := '1';
+            nx := BALL_CENTER_X;
+            ny := BALL_CENTER_Y;
+            vx := 2;
+            vy := 2;
+        elsif nx < 0 then
+            point2 := '1';
+            nx := BALL_CENTER_X;
+            ny := BALL_CENTER_Y;
+            vx := -2;
+            vy := 2;
+        end if;
+
+        ball_next <= (x => nx, y => ny, dx => vx, dy => vy,
+                      p1_point => point1, p2_point => point2);
+    end process;
+
+    p_ball_x : process(clk, rst)
+    begin
+        if rst = '1' then
+            ball_x <= BALL_CENTER_X;
+        elsif rising_edge(clk) then
+            if frame_ce = '1' then
+                ball_x <= ball_next.x;
+            end if;
+        end if;
+    end process;
+
+    p_ball_y : process(clk, rst)
+    begin
+        if rst = '1' then
+            ball_y <= BALL_CENTER_Y;
+        elsif rising_edge(clk) then
+            if frame_ce = '1' then
+                ball_y <= ball_next.y;
+            end if;
+        end if;
+    end process;
+
+    p_ball_dx : process(clk, rst)
+    begin
+        if rst = '1' then
+            dx <= 2;
+        elsif rising_edge(clk) then
+            if frame_ce = '1' then
+                dx <= ball_next.dx;
+            end if;
+        end if;
+    end process;
+
+    p_ball_dy : process(clk, rst)
+    begin
+        if rst = '1' then
+            dy <= 2;
+        elsif rising_edge(clk) then
+            if frame_ce = '1' then
+                dy <= ball_next.dy;
+            end if;
+        end if;
+    end process;
+
+    p_score1 : process(clk, rst)
+    begin
+        if rst = '1' then
+            score1 <= 0;
+        elsif rising_edge(clk) then
+            if frame_ce = '1' and ball_next.p1_point = '1' then
+                if score1 = 99 then
+                    score1 <= 0;
+                else
+                    score1 <= score1 + 1;
                 end if;
             end if;
         end if;
     end process;
 
-    -- X 軸球拍碰撞反彈
-    process(clk_25MHz, rst)
+    p_score2 : process(clk, rst)
     begin
-        if rst = '1' then 
-            ball_dx <= 2;
-        elsif rising_edge(clk_25MHz) then
-            if frame_tick = '1' then
-                -- P2 右邊球拍碰撞判定
-                if (ball_x_next + BALL_SIZE >= P2_X) and (ball_x_next <= P2_X + PADDLE_W) and 
-                   (ball_y_next + BALL_SIZE >= p2_y) and (ball_y_next <= p2_y + PADDLE_H) then
-                    ball_dx <= -2;
-                -- P1 左邊球拍碰撞判定
-                elsif (ball_x_next <= P1_X + PADDLE_W) and (ball_x_next + BALL_SIZE >= P1_X) and 
-                      (ball_y_next + BALL_SIZE >= p1_y) and (ball_y_next <= p1_y + PADDLE_H) then
-                    ball_dx <= 2;
+        if rst = '1' then
+            score2 <= 0;
+        elsif rising_edge(clk) then
+            if frame_ce = '1' and ball_next.p2_point = '1' then
+                if score2 = 99 then
+                    score2 <= 0;
+                else
+                    score2 <= score2 + 1;
                 end if;
             end if;
         end if;
     end process;
 
-    ------------------------------------------------------------------
-    -- 6. VGA 畫面渲染 (RGB 繪圖模組)
-    ------------------------------------------------------------------
-    process(disp_en_internal, pixel_x, pixel_y, p1_y, p2_y, ball_x, ball_y)
-        variable is_p1   : boolean;
-        variable is_p2   : boolean;
-        variable is_ball : boolean;
+    p_render : process(rst, h_count, v_count, p1_y, p2_y,
+                       ball_x, ball_y, score1, score2)
+        variable color : rgb_t;
     begin
-        if disp_en_internal = '0' then
-            rgb <= (others => '0');
-        else
-            -- 物件範圍判定
-            is_p1 := (pixel_x >= P1_X) and (pixel_x < P1_X + PADDLE_W) and 
-                     (pixel_y >= p1_y) and (pixel_y < p1_y + PADDLE_H);
+        color := x"000";
 
-            is_p2 := (pixel_x >= P2_X) and (pixel_x < P2_X + PADDLE_W) and 
-                     (pixel_y >= p2_y) and (pixel_y < p2_y + PADDLE_H);
-
-            is_ball := (pixel_x >= ball_x) and (pixel_x < ball_x + BALL_SIZE) and 
-                       (pixel_y >= ball_y) and (pixel_y < ball_y + BALL_SIZE);
-
-            -- RGB 色彩輸出
-            if is_p1 then
-                rgb <= X"F00"; -- P1：紅色
-            elsif is_p2 then
-                rgb <= X"00F"; -- P2：藍色
-            elsif is_ball then
-                rgb <= X"FFF"; -- 球：白色
-            else
-                rgb <= X"000"; -- 背景：黑色
+        if rst = '0' and h_count < H_VISIBLE and v_count < V_VISIBLE then
+            if digit_on(score1 / 10, h_count - 258, v_count - 12) or
+               digit_on(score1 mod 10, h_count - 286, v_count - 12) then
+                color := x"F00";
+            elsif h_count >= 317 and h_count < 323 and
+                  ((v_count >= 23 and v_count < 29) or
+                   (v_count >= 35 and v_count < 41)) then
+                color := x"FFF";
+            elsif digit_on(score2 / 10, h_count - 330, v_count - 12) or
+                  digit_on(score2 mod 10, h_count - 358, v_count - 12) then
+                color := x"00F";
+            elsif h_count >= P1_X and h_count < P1_X + PADDLE_W and
+                  v_count >= p1_y and v_count < p1_y + PADDLE_H then
+                color := x"FF0";
+            elsif h_count >= P2_X and h_count < P2_X + PADDLE_W and
+                  v_count >= p2_y and v_count < p2_y + PADDLE_H then
+                color := x"FF0";
+            elsif h_count >= ball_x and h_count < ball_x + BALL_SIZE and
+                  v_count >= ball_y and v_count < ball_y + BALL_SIZE then
+                color := x"FFF";
             end if;
         end if;
+
+        rgb <= color;
     end process;
 
-end Behavioral;
+    vga_r <= rgb(11 downto 8);
+    vga_g <= rgb(7 downto 4);
+    vga_b <= rgb(3 downto 0);
+end architecture;
 ```
-## FPGA板
-https://github.com/user-attachments/assets/44594ca0-54e6-4b2e-9cc2-3732b0666f4b
