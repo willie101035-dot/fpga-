@@ -1,4 +1,4 @@
-# VGA+PingPong
+# 雙板單線通訊VGA+PingPong
 ## 程式碼
 ### adv7511_init
 ``` vhdl
