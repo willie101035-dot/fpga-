@@ -26,8 +26,6 @@ flowchart LR
 
 ### breakdown
 
-每個具名 VHDL process 僅負責一個 signal；向量的不同位元仍屬同一個 signal。並行指定與 IP port map 保持原有結構。球的位置、方向與得分共用純函式 calc_ball_step，不新增暫存器或 clock latency。
-
 ```mermaid
 flowchart TD
     A[top_module] --> B[時脈與重置]
@@ -221,18 +219,6 @@ flowchart TD
 ### tcpes
 
 ![Single-wire UART and I2C timing waveforms](./tcpes.svg)
-
-UART 為 50 kbaud、8N1；每個 bit 為 20 us，每包 90 bits，約 1.8 ms。Slave 接收有效封包後等待 12 個 bit 時間（約 240 us）再回覆。
-
-波形依 RTL 推導，非實機量測。
-
-| 訊號 | 說明 |
-| --- | --- |
-| tx_start | Master 在 (x=8, y=480) 發出傳送要求 |
-| tx_data[55:0] | role_slave (1) + local_btn (2) + game_state (51) + 00 (2) |
-| link_io | Open-drain：只拉低或高阻抗，需上拉 |
-| rx_valid | 封包通過 UART checksum、角色及保留位元檢查後有效 |
-| link_ok | age < 8 時有效；斷線後停止更新遊戲狀態 |
 
 ### adv7511_init
 ``` vhdl
