@@ -100,27 +100,11 @@ flowchart TD
 
 ### tcpes
 
-```mermaid
-sequenceDiagram
-    participant M as Master
-    participant L as link_io
-    participant S as Slave
-    Note over M,S: 25.2 MHz / 50 kbaud，閒置為高
-    M->>L: 90 bits，約 1.8 ms
-    L->>S: A5 + 56-bit payload + XOR checksum
-    Note over S: 驗證角色、保留位元及 checksum
-    Note over L,S: REPLY_GUARD = 12 bits，約 240 us
-    S->>L: 90 bits，約 1.8 ms
-    L->>M: 回覆封包
-    Note over M: rx_valid 有效時儲存遠端按鍵
-```
+![Single-wire UART and I2C timing waveforms](./tcpes.svg)
 
-UART 8N1 時序示意（A5，LSB first，每個 bit 為 20 us；非實測波形）：
+UART 為 50 kbaud、8N1；每個 bit 為 20 us，每包 90 bits，約 1.8 ms。Slave 接收有效封包後等待 12 個 bit 時間（約 240 us）再回覆。
 
-```text
-bit      idle ST D0 D1 D2 D3 D4 D5 D6 D7 SP idle
-link_io     1  0  1  0  1  0  0  1  0  1  1    1
-```
+波形依 RTL 推導，非實機量測。
 
 | 訊號 | 說明 |
 | --- | --- |
