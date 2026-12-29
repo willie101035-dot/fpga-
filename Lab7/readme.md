@@ -1723,4 +1723,3 @@ end architecture;
 
 ## FPGA板
 
-實機展示影片待補。
