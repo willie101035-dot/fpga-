@@ -33,8 +33,6 @@ flowchart LR
 
 ### breakdown
 
-以下為單一 entity vga_pingpong 內部 process 與功能方塊，並非獨立 entity。
-
 ```mermaid
 flowchart TD
     A[vga_pingpong] --> B[時脈與 VGA 掃描]
@@ -58,8 +56,6 @@ flowchart TD
 ```
 
 ### FSM
-
-原始 VHDL 沒有宣告 FSM state；以下以球的位置與方向更新、反彈及得分條件表示等效控制流程。
 
 ```mermaid
 stateDiagram-v2
@@ -95,9 +91,6 @@ flowchart TD
 
 ![VGA timing waveforms](./tcpes.svg)
 
-100 MHz 系統時脈每 4 cycles 產生一次 pixel_ce。有效顯示區為 640 × 480，一個影格約 16.8 ms（59.52 Hz）。
-
-波形依 RTL 推導，非實機量測。
 
 ### vga_pingpong
 
@@ -482,4 +475,4 @@ end architecture;
 
 ## FPGA板
 
-實機展示影片待補。
+
