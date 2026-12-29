@@ -26,58 +26,135 @@ flowchart LR
 
 ### breakdown
 
+每個具名 VHDL process 僅負責一個 signal；向量的不同位元仍屬同一個 signal。並行指定與 IP port map 保持原有結構。球的位置、方向與得分共用純函式 calc_ball_step，不新增暫存器或 clock latency。
+
 ```mermaid
 flowchart TD
     A[top_module] --> B[時脈與重置]
-    B --> B1[u_mmcm / u_fb / u_pix]
-    B --> B2[reset_meta / reset_sync]
-    A --> C[sub_moudle_sync]
-    C --> C1[h_count / v_count]
-    C --> C2[hsync / vsync]
-    C --> C3[disp_en_internal / pixel_x / pixel_y]
-    A --> D[sub_moudle_game]
-    D --> D1[按鍵同步]
-    D1 --> D11[btn_meta / btn_sync]
-    D --> D2[球拍控制]
-    D2 --> D21[p1_y / p2_y]
-    D --> D3[球與碰撞]
-    D3 --> D31[ball_x / ball_y]
-    D3 --> D32[ball_dx / ball_dy]
-    D --> D4[分數]
-    D4 --> D41[score1 / score2]
-    D --> D5[畫面渲染]
-    D5 --> D51[digit_mask / digit_on]
-    D5 --> D52[rgb]
-    D --> D6[game_state / remote_state]
-    A --> E[link_serial]
-    E --> E1[Master / Slave 傳送控制]
-    E1 --> E11[send / wait_reply]
-    E --> E2[單線 Open-drain]
-    E2 --> E21[link_io]
-    E --> F[uart_packet]
-    F --> F1[UART TX]
-    F1 --> F11[tx_shift / tx_active / tx_div / tx_bit]
-    F --> F2[UART RX]
-    F2 --> F21[rx_state / rx_bit / rx_byte]
-    F --> F3[封包編碼與驗證]
-    F3 --> F31[encode_packet / checksum / rx_buffer]
-    A --> G[adv7511_init]
-    G --> G1[時脈分頻與上電等待]
-    G1 --> G11[divider / power_wait]
-    G --> G2[暫存器 ROM]
-    G2 --> G21[regs / idx]
-    G --> G3[I2C FSM]
-    G3 --> G31[state / byte_idx / bit_idx]
-    G3 --> G32[scl_low / sda_low / failed]
+    A --> C[u_sync / sub_moudle_sync]
+    A --> D[u_game / sub_moudle_game]
+    A --> E[u_link / link_serial]
+    E --> F[u_uart / uart_packet]
+    A --> G[u_init / adv7511_init]
     A --> H[角色與封包控制]
-    H --> H1[role_meta / role_slave]
-    H --> H2[local_btn / remote_btn]
-    H --> H3[tx_data / rx_data]
-    H --> H4[age / link_ok]
     A --> I[HDMI 輸出]
-    I --> I1[u_hdmi_clk / ODDR]
-    I --> I2[RGB to YCbCr]
-    I --> I3[hdmi_d / hdmi_hsync / hdmi_vsync]
+```
+
+#### top_module（13 processes）
+
+```mermaid
+flowchart TD
+    A[top_module] --> G1[重置同步]
+    G1 --> G1_0[p_reset_meta]
+    G1 --> G1_1[p_reset_sync]
+    A[top_module] --> G2[角色同步]
+    G2 --> G2_0[p_role_meta]
+    G2 --> G2_1[p_role_slave]
+    G2 --> G2_2[p_role_prev]
+    A[top_module] --> G3[按鍵與資料]
+    G3 --> G3_0[p_local_meta]
+    G3 --> G3_1[p_local_btn]
+    G3 --> G3_2[p_remote_btn]
+    G3 --> G3_3[p_remote_state]
+    A[top_module] --> G4[連線狀態]
+    G4 --> G4_0[p_age]
+    A[top_module] --> G5[HDMI 輸出]
+    G5 --> G5_0[p_hdmi_hsync]
+    G5 --> G5_1[p_hdmi_vsync]
+    G5 --> G5_2[p_hdmi_d]
+```
+
+#### sub_moudle_sync（2 processes）
+
+```mermaid
+flowchart TD
+    A[sub_moudle_sync] --> G1[掃描計數]
+    G1 --> G1_0[p_h_count]
+    G1 --> G1_1[p_v_count]
+```
+
+#### sub_moudle_game（11 processes）
+
+```mermaid
+flowchart TD
+    A[sub_moudle_game] --> G1[按鍵同步]
+    G1 --> G1_0[p_btn_meta]
+    G1 --> G1_1[p_btn_sync]
+    A[sub_moudle_game] --> G2[球拍控制]
+    G2 --> G2_0[p_p1_y]
+    G2 --> G2_1[p_p2_y]
+    A[sub_moudle_game] --> G3[球的位置及方向]
+    G3 --> G3_0[p_ball_x]
+    G3 --> G3_1[p_ball_y]
+    G3 --> G3_2[p_ball_dx]
+    G3 --> G3_3[p_ball_dy]
+    A[sub_moudle_game] --> G4[分數]
+    G4 --> G4_0[p_score1]
+    G4 --> G4_1[p_score2]
+    A[sub_moudle_game] --> G5[畫面渲染]
+    G5 --> G5_0[p_rgb]
+    A[sub_moudle_game] --> G6[共用 pure function]
+    G6 --> G6_0[calc_ball_step]
+```
+
+#### link_serial（5 processes）
+
+```mermaid
+flowchart TD
+    A[link_serial] --> G1[發送控制]
+    G1 --> G1_0[p_send]
+    G1 --> G1_1[p_wait_reply]
+    G1 --> G1_2[p_previous_role]
+    A[link_serial] --> G2[封包接收]
+    G2 --> G2_0[p_rx_valid]
+    G2 --> G2_1[p_rx_payload]
+```
+
+#### uart_packet（16 processes）
+
+```mermaid
+flowchart TD
+    A[uart_packet] --> G1[UART TX]
+    G1 --> G1_0[p_tx_shift]
+    G1 --> G1_1[p_tx_active]
+    G1 --> G1_2[p_tx_div]
+    G1 --> G1_3[p_tx_bit]
+    A[uart_packet] --> G2[接收同步]
+    G2 --> G2_0[p_rx_meta]
+    G2 --> G2_1[p_rx_sync]
+    G2 --> G2_2[p_rx_prev]
+    A[uart_packet] --> G3[UART RX]
+    G3 --> G3_0[p_rx_state]
+    G3 --> G3_1[p_rx_div]
+    G3 --> G3_2[p_rx_bit]
+    G3 --> G3_3[p_rx_byte]
+    A[uart_packet] --> G4[封包接收]
+    G4 --> G4_0[p_rx_count]
+    G4 --> G4_1[p_rx_buffer]
+    G4 --> G4_2[p_rx_payload]
+    G4 --> G4_3[p_rx_valid]
+    G4 --> G4_4[p_gap]
+```
+
+#### adv7511_init（11 processes）
+
+```mermaid
+flowchart TD
+    A[adv7511_init] --> G1[I2C FSM]
+    G1 --> G1_0[p_state]
+    A[adv7511_init] --> G2[時序控制]
+    G2 --> G2_0[p_divider]
+    G2 --> G2_1[p_power_wait]
+    A[adv7511_init] --> G3[暫存器與位元]
+    G3 --> G3_0[p_idx]
+    G3 --> G3_1[p_byte_idx]
+    G3 --> G3_2[p_bit_idx]
+    G3 --> G3_3[p_data_byte]
+    G3 --> G3_4[p_addr]
+    A[adv7511_init] --> G4[Open-drain / ACK]
+    G4 --> G4_0[p_scl_low]
+    G4 --> G4_1[p_sda_low]
+    G4 --> G4_2[p_failed]
 ```
 
 ### FSM
@@ -208,80 +285,317 @@ begin
     scl <= '0' when scl_low='1' else 'Z';
     sda <= '0' when sda_low='1' else 'Z';
     init_done <= '1' when state=FINISH else '0';
-    process(clk, rst)
+    p_state : process(clk, rst)
     begin
         if rst='1' then
-            state<=WAIT_POWER; divider<=0; power_wait<=0;
-            idx<=0; byte_idx<=0; bit_idx<=7; data_byte<=x"72";
-            addr<=x"72"; scl_low<='0'; sda_low<='0'; failed<='0';
+            state <= WAIT_POWER;
         elsif rising_edge(clk) then
             if divider=249 then
-                divider<=0;
                 case state is
                     when WAIT_POWER =>
-                        scl_low<='0'; sda_low<='0';
                         if power_wait=3999 then
-                            power_wait<=0; state<=START_A;
-                        else power_wait<=power_wait+1;
+                            state <= START_A;
                         end if;
                     when START_A =>
-                        scl_low<='0'; sda_low<='0';
-                        byte_idx<=0; bit_idx<=7; data_byte<=addr;
-                        failed<='0'; state<=START_B;
+                        state <= START_B;
                     when START_B =>
-                        sda_low<='1'; state<=BIT_LOW;
+                        state <= BIT_LOW;
                     when BIT_LOW =>
-                        scl_low<='1'; sda_low<=not data_byte(bit_idx);
-                        state<=BIT_RISE;
+                        state <= BIT_RISE;
                     when BIT_RISE =>
-                        scl_low<='0'; state<=BIT_HIGH;
+                        state <= BIT_HIGH;
                     when BIT_HIGH =>
-                        -- Keep data stable for the high pulse.
-                        if to_X01(scl)='1' then state<=BIT_FALL; end if;
+                        if to_X01(scl)='1' then
+                            state <= BIT_FALL;
+                        end if;
                     when BIT_FALL =>
-                        scl_low<='1';
-                        if bit_idx=0 then state<=ACK_LOW;
-                        else bit_idx<=bit_idx-1; state<=BIT_LOW;
+                        if bit_idx=0 then
+                            state <= ACK_LOW;
+                        else
+                            state <= BIT_LOW;
                         end if;
                     when ACK_LOW =>
-                        scl_low<='1'; sda_low<='0'; state<=ACK_RISE;
+                        state <= ACK_RISE;
                     when ACK_RISE =>
-                        scl_low<='0'; state<=ACK_HIGH;
+                        state <= ACK_HIGH;
                     when ACK_HIGH =>
                         if to_X01(scl)='1' then
-                            if to_X01(sda)/='0' then failed<='1'; end if;
-                            state<=ACK_FALL;
+                            state <= ACK_FALL;
                         end if;
                     when ACK_FALL =>
-                        scl_low<='1';
                         if failed='1' or byte_idx=2 then
-                            state<=STOP_LOW;
+                            state <= STOP_LOW;
                         else
-                            if byte_idx=0 then data_byte<=regs(idx)(15 downto 8);
-                            else data_byte<=regs(idx)(7 downto 0);
-                            end if;
-                            byte_idx<=byte_idx+1; bit_idx<=7; state<=BIT_LOW;
+                            state <= BIT_LOW;
                         end if;
                     when STOP_LOW =>
-                        scl_low<='1'; sda_low<='1'; state<=STOP_RISE;
+                        state <= STOP_RISE;
                     when STOP_RISE =>
-                        scl_low<='0'; state<=STOP_HIGH;
+                        state <= STOP_HIGH;
                     when STOP_HIGH =>
-                        if to_X01(scl)='1' then sda_low<='0'; state<=NEXT_REG; end if;
+                        if to_X01(scl)='1' then
+                            state <= NEXT_REG;
+                        end if;
                     when NEXT_REG =>
                         if failed='1' then
-                            -- ADV7511 address strap may select 0x39 or 0x3D.
+                            state <= WAIT_POWER;
+                        elsif idx=regs'high then
+                            state <= FINISH;
+                        else
+                            state <= START_A;
+                        end if;
+                    when others =>
+                        null;
+                end case;
+            end if;
+        end if;
+    end process;
+
+    p_divider : process(clk, rst)
+    begin
+        if rst='1' then
+            divider <= 0;
+        elsif rising_edge(clk) then
+            if divider=249 then
+                divider <= 0;
+            else
+                divider <= divider+1;
+            end if;
+        end if;
+    end process;
+
+    p_power_wait : process(clk, rst)
+    begin
+        if rst='1' then
+            power_wait <= 0;
+        elsif rising_edge(clk) then
+            if divider=249 then
+                case state is
+                    when WAIT_POWER =>
+                        if power_wait=3999 then
+                            power_wait <= 0;
+                        else
+                            power_wait <= power_wait+1;
+                        end if;
+                    when NEXT_REG =>
+                        if failed='1' then
+                            power_wait <= 0;
+                        end if;
+                    when others =>
+                        null;
+                end case;
+            end if;
+        end if;
+    end process;
+
+    p_idx : process(clk, rst)
+    begin
+        if rst='1' then
+            idx <= 0;
+        elsif rising_edge(clk) then
+            if divider=249 then
+                case state is
+                    when NEXT_REG =>
+                        if failed='1' then
+                            idx <= 0;
+                        elsif idx=regs'high then
+                            null;
+                        else
+                            idx <= idx+1;
+                        end if;
+                    when others =>
+                        null;
+                end case;
+            end if;
+        end if;
+    end process;
+
+    p_byte_idx : process(clk, rst)
+    begin
+        if rst='1' then
+            byte_idx <= 0;
+        elsif rising_edge(clk) then
+            if divider=249 then
+                case state is
+                    when START_A =>
+                        byte_idx <= 0;
+                    when ACK_FALL =>
+                        if failed='1' or byte_idx=2 then
+                            null;
+                        else
+                            byte_idx <= byte_idx+1;
+                        end if;
+                    when others =>
+                        null;
+                end case;
+            end if;
+        end if;
+    end process;
+
+    p_bit_idx : process(clk, rst)
+    begin
+        if rst='1' then
+            bit_idx <= 7;
+        elsif rising_edge(clk) then
+            if divider=249 then
+                case state is
+                    when START_A =>
+                        bit_idx <= 7;
+                    when BIT_FALL =>
+                        if bit_idx=0 then
+                            null;
+                        else
+                            bit_idx <= bit_idx-1;
+                        end if;
+                    when ACK_FALL =>
+                        if failed='1' or byte_idx=2 then
+                            null;
+                        else
+                            bit_idx <= 7;
+                        end if;
+                    when others =>
+                        null;
+                end case;
+            end if;
+        end if;
+    end process;
+
+    p_data_byte : process(clk, rst)
+    begin
+        if rst='1' then
+            data_byte <= x"72";
+        elsif rising_edge(clk) then
+            if divider=249 then
+                case state is
+                    when START_A =>
+                        data_byte <= addr;
+                    when ACK_FALL =>
+                        if failed='1' or byte_idx=2 then
+                            null;
+                        else
                             if byte_idx=0 then
-                                if addr=x"72" then addr<=x"7A"; else addr<=x"72"; end if;
+                                data_byte <= regs(idx)(15 downto 8);
+                            else
+                                data_byte <= regs(idx)(7 downto 0);
                             end if;
-                            idx<=0; power_wait<=0; state<=WAIT_POWER;
-                        elsif idx=regs'high then state<=FINISH;
-                        else idx<=idx+1; state<=START_A;
+                        end if;
+                    when others =>
+                        null;
+                end case;
+            end if;
+        end if;
+    end process;
+
+    p_addr : process(clk, rst)
+    begin
+        if rst='1' then
+            addr <= x"72";
+        elsif rising_edge(clk) then
+            if divider=249 then
+                case state is
+                    when NEXT_REG =>
+                        if failed='1' then
+                            if byte_idx=0 then
+                                if addr=x"72" then
+                                    addr <= x"7A";
+                                else
+                                    addr <= x"72";
+                                end if;
+                            end if;
+                        end if;
+                    when others =>
+                        null;
+                end case;
+            end if;
+        end if;
+    end process;
+
+    p_scl_low : process(clk, rst)
+    begin
+        if rst='1' then
+            scl_low <= '0';
+        elsif rising_edge(clk) then
+            if divider=249 then
+                case state is
+                    when WAIT_POWER =>
+                        scl_low <= '0';
+                    when START_A =>
+                        scl_low <= '0';
+                    when BIT_LOW =>
+                        scl_low <= '1';
+                    when BIT_RISE =>
+                        scl_low <= '0';
+                    when BIT_FALL =>
+                        scl_low <= '1';
+                    when ACK_LOW =>
+                        scl_low <= '1';
+                    when ACK_RISE =>
+                        scl_low <= '0';
+                    when ACK_FALL =>
+                        scl_low <= '1';
+                    when STOP_LOW =>
+                        scl_low <= '1';
+                    when STOP_RISE =>
+                        scl_low <= '0';
+                    when FINISH =>
+                        scl_low <= '0';
+                    when others =>
+                        null;
+                end case;
+            end if;
+        end if;
+    end process;
+
+    p_sda_low : process(clk, rst)
+    begin
+        if rst='1' then
+            sda_low <= '0';
+        elsif rising_edge(clk) then
+            if divider=249 then
+                case state is
+                    when WAIT_POWER =>
+                        sda_low <= '0';
+                    when START_A =>
+                        sda_low <= '0';
+                    when START_B =>
+                        sda_low <= '1';
+                    when BIT_LOW =>
+                        sda_low <= not data_byte(bit_idx);
+                    when ACK_LOW =>
+                        sda_low <= '0';
+                    when STOP_LOW =>
+                        sda_low <= '1';
+                    when STOP_HIGH =>
+                        if to_X01(scl)='1' then
+                            sda_low <= '0';
                         end if;
                     when FINISH =>
-                        scl_low<='0'; sda_low<='0';
+                        sda_low <= '0';
+                    when others =>
+                        null;
                 end case;
-            else divider<=divider+1;
+            end if;
+        end if;
+    end process;
+
+    p_failed : process(clk, rst)
+    begin
+        if rst='1' then
+            failed <= '0';
+        elsif rising_edge(clk) then
+            if divider=249 then
+                case state is
+                    when START_A =>
+                        failed <= '0';
+                    when ACK_HIGH =>
+                        if to_X01(scl)='1' then
+                            if to_X01(sda)/='0' then
+                                failed <= '1';
+                            end if;
+                        end if;
+                    when others =>
+                        null;
+                end case;
             end if;
         end if;
     end process;
@@ -346,82 +660,338 @@ architecture RTL of uart_packet is
 begin
     tx_pin <= tx_shift(0) when tx_active='1' else '1';
     tx_busy <= tx_active;
-    process(clk, rst)
+    p_tx_shift : process(clk, rst)
     begin
         if rst='1' then
-            tx_shift<=(others=>'1'); tx_active<='0'; tx_div<=0; tx_bit<=0;
+            tx_shift <= (others=>'1');
         elsif rising_edge(clk) then
             if tx_active='0' then
                 if tx_start='1' then
-                    tx_shift<=encode_packet(tx_payload); tx_active<='1'; tx_div<=0; tx_bit<=0;
+                    tx_shift <= encode_packet(tx_payload);
                 end if;
             elsif tx_div=CLKS_PER_BIT-1 then
-                tx_div<=0;
-                tx_shift<='1' & tx_shift(89 downto 1);
-                if tx_bit=89 then tx_active<='0';
-                else tx_bit<=tx_bit+1;
-                end if;
-            else tx_div<=tx_div+1;
+                tx_shift <= '1' & tx_shift(89 downto 1);
             end if;
         end if;
     end process;
 
-    process(clk, rst)
+    p_tx_active : process(clk, rst)
     begin
         if rst='1' then
-            rx_meta<='1'; rx_sync<='1'; rx_prev<='1';
-            rx_state<=IDLE; rx_div<=0; rx_bit<=0; rx_count<=0;
-            rx_buffer<=(others=>'0'); rx_byte<=(others=>'0');
-            rx_payload<=(others=>'0'); rx_valid<='0';
-            gap<=30*CLKS_PER_BIT;
+            tx_active <= '0';
         elsif rising_edge(clk) then
-            rx_meta<=to_X01(rx_pin); rx_sync<=rx_meta; rx_prev<=rx_sync;
-            rx_valid<='0';
-            if gap<30*CLKS_PER_BIT then gap<=gap+1;
-            else rx_count<=0; -- packet resynchronizes after the inter-frame gap
+            if tx_active='0' then
+                if tx_start='1' then
+                    tx_active <= '1';
+                end if;
+            elsif tx_div=CLKS_PER_BIT-1 then
+                if tx_bit=89 then
+                    tx_active <= '0';
+                end if;
             end if;
+        end if;
+    end process;
+
+    p_tx_div : process(clk, rst)
+    begin
+        if rst='1' then
+            tx_div <= 0;
+        elsif rising_edge(clk) then
+            if tx_active='0' then
+                if tx_start='1' then
+                    tx_div <= 0;
+                end if;
+            elsif tx_div=CLKS_PER_BIT-1 then
+                tx_div <= 0;
+            else
+                tx_div <= tx_div+1;
+            end if;
+        end if;
+    end process;
+
+    p_tx_bit : process(clk, rst)
+    begin
+        if rst='1' then
+            tx_bit <= 0;
+        elsif rising_edge(clk) then
+            if tx_active='0' then
+                if tx_start='1' then
+                    tx_bit <= 0;
+                end if;
+            elsif tx_div=CLKS_PER_BIT-1 then
+                if tx_bit=89 then
+                    null;
+                else
+                    tx_bit <= tx_bit+1;
+                end if;
+            end if;
+        end if;
+    end process;
+
+    p_rx_meta : process(clk, rst)
+    begin
+        if rst='1' then
+            rx_meta <= '1';
+        elsif rising_edge(clk) then
+            rx_meta <= to_X01(rx_pin);
+        end if;
+    end process;
+
+    p_rx_sync : process(clk, rst)
+    begin
+        if rst='1' then
+            rx_sync <= '1';
+        elsif rising_edge(clk) then
+            rx_sync <= rx_meta;
+        end if;
+    end process;
+
+    p_rx_prev : process(clk, rst)
+    begin
+        if rst='1' then
+            rx_prev <= '1';
+        elsif rising_edge(clk) then
+            rx_prev <= rx_sync;
+        end if;
+    end process;
+
+    p_rx_state : process(clk, rst)
+    begin
+        if rst='1' then
+            rx_state <= IDLE;
+        elsif rising_edge(clk) then
             case rx_state is
                 when IDLE =>
                     if rx_prev='1' and rx_sync='0' then
-                        rx_div<=CLKS_PER_BIT/2-1;
-                        rx_state<=START_BIT;
+                        rx_state <= START_BIT;
                     end if;
                 when START_BIT =>
                     if rx_div=0 then
                         if rx_sync='0' then
-                            rx_div<=CLKS_PER_BIT-1; rx_bit<=0; rx_state<=DATA_BITS;
-                        else rx_state<=IDLE;
+                            rx_state <= DATA_BITS;
+                        else
+                            rx_state <= IDLE;
                         end if;
-                    else rx_div<=rx_div-1;
                     end if;
                 when DATA_BITS =>
                     if rx_div=0 then
-                        rx_byte(rx_bit)<=rx_sync; rx_div<=CLKS_PER_BIT-1;
-                        if rx_bit=7 then rx_state<=STOP_BIT;
-                        else rx_bit<=rx_bit+1;
+                        if rx_bit=7 then
+                            rx_state <= STOP_BIT;
                         end if;
-                    else rx_div<=rx_div-1;
                     end if;
                 when STOP_BIT =>
                     if rx_div=0 then
-                        rx_state<=IDLE;
+                        rx_state <= IDLE;
+                    end if;
+                when others =>
+                    null;
+            end case;
+        end if;
+    end process;
+
+    p_rx_div : process(clk, rst)
+    begin
+        if rst='1' then
+            rx_div <= 0;
+        elsif rising_edge(clk) then
+            case rx_state is
+                when IDLE =>
+                    if rx_prev='1' and rx_sync='0' then
+                        rx_div <= CLKS_PER_BIT/2-1;
+                    end if;
+                when START_BIT =>
+                    if rx_div=0 then
+                        if rx_sync='0' then
+                            rx_div <= CLKS_PER_BIT-1;
+                        end if;
+                    else
+                        rx_div <= rx_div-1;
+                    end if;
+                when DATA_BITS =>
+                    if rx_div=0 then
+                        rx_div <= CLKS_PER_BIT-1;
+                    else
+                        rx_div <= rx_div-1;
+                    end if;
+                when STOP_BIT =>
+                    if rx_div=0 then
+                        null;
+                    else
+                        rx_div <= rx_div-1;
+                    end if;
+                when others =>
+                    null;
+            end case;
+        end if;
+    end process;
+
+    p_rx_bit : process(clk, rst)
+    begin
+        if rst='1' then
+            rx_bit <= 0;
+        elsif rising_edge(clk) then
+            case rx_state is
+                when START_BIT =>
+                    if rx_div=0 then
+                        if rx_sync='0' then
+                            rx_bit <= 0;
+                        end if;
+                    end if;
+                when DATA_BITS =>
+                    if rx_div=0 then
+                        if rx_bit=7 then
+                            null;
+                        else
+                            rx_bit <= rx_bit+1;
+                        end if;
+                    end if;
+                when others =>
+                    null;
+            end case;
+        end if;
+    end process;
+
+    p_rx_count : process(clk, rst)
+    begin
+        if rst='1' then
+            rx_count <= 0;
+        elsif rising_edge(clk) then
+            if gap<30*CLKS_PER_BIT then
+                null;
+            else
+                rx_count <= 0;
+            end if;
+            case rx_state is
+                when STOP_BIT =>
+                    if rx_div=0 then
                         if rx_sync='1' then
-                            gap<=0;
                             if rx_count=0 then
-                                if rx_byte=x"A5" then rx_count<=1; end if;
+                                if rx_byte=x"A5" then
+                                    rx_count <= 1;
+                                end if;
                             elsif rx_count<=7 then
-                                rx_buffer((rx_count-1)*8+7 downto (rx_count-1)*8)<=rx_byte;
-                                rx_count<=rx_count+1;
+                                rx_count <= rx_count+1;
+                            else
+                                rx_count <= 0;
+                            end if;
+                        else
+                            rx_count <= 0;
+                        end if;
+                    end if;
+                when others =>
+                    null;
+            end case;
+        end if;
+    end process;
+
+    p_rx_buffer : process(clk, rst)
+    begin
+        if rst='1' then
+            rx_buffer <= (others=>'0');
+        elsif rising_edge(clk) then
+            case rx_state is
+                when STOP_BIT =>
+                    if rx_div=0 then
+                        if rx_sync='1' then
+                            if rx_count=0 then
+                                null;
+                            elsif rx_count<=7 then
+                                rx_buffer((rx_count-1)*8+7 downto (rx_count-1)*8) <= rx_byte;
+                            end if;
+                        end if;
+                    end if;
+                when others =>
+                    null;
+            end case;
+        end if;
+    end process;
+
+    p_rx_byte : process(clk, rst)
+    begin
+        if rst='1' then
+            rx_byte <= (others=>'0');
+        elsif rising_edge(clk) then
+            case rx_state is
+                when DATA_BITS =>
+                    if rx_div=0 then
+                        rx_byte(rx_bit) <= rx_sync;
+                    end if;
+                when others =>
+                    null;
+            end case;
+        end if;
+    end process;
+
+    p_rx_payload : process(clk, rst)
+    begin
+        if rst='1' then
+            rx_payload <= (others=>'0');
+        elsif rising_edge(clk) then
+            case rx_state is
+                when STOP_BIT =>
+                    if rx_div=0 then
+                        if rx_sync='1' then
+                            if rx_count=0 then
+                                null;
+                            elsif rx_count<=7 then
+                                null;
                             else
                                 if checksum(rx_buffer)=rx_byte then
-                                    rx_payload<=rx_buffer; rx_valid<='1';
+                                    rx_payload <= rx_buffer;
                                 end if;
-                                rx_count<=0;
                             end if;
-                        else rx_count<=0;
                         end if;
-                    else rx_div<=rx_div-1;
                     end if;
+                when others =>
+                    null;
+            end case;
+        end if;
+    end process;
+
+    p_rx_valid : process(clk, rst)
+    begin
+        if rst='1' then
+            rx_valid <= '0';
+        elsif rising_edge(clk) then
+            rx_valid <= '0';
+            case rx_state is
+                when STOP_BIT =>
+                    if rx_div=0 then
+                        if rx_sync='1' then
+                            if rx_count=0 then
+                                null;
+                            elsif rx_count<=7 then
+                                null;
+                            else
+                                if checksum(rx_buffer)=rx_byte then
+                                    rx_valid <= '1';
+                                end if;
+                            end if;
+                        end if;
+                    end if;
+                when others =>
+                    null;
+            end case;
+        end if;
+    end process;
+
+    p_gap : process(clk, rst)
+    begin
+        if rst='1' then
+            gap <= 30*CLKS_PER_BIT;
+        elsif rising_edge(clk) then
+            if gap<30*CLKS_PER_BIT then
+                gap <= gap+1;
+            end if;
+            case rx_state is
+                when STOP_BIT =>
+                    if rx_div=0 then
+                        if rx_sync='1' then
+                            gap <= 0;
+                        end if;
+                    end if;
+                when others =>
+                    null;
             end case;
         end if;
     end process;
@@ -458,35 +1028,83 @@ begin
                  tx_pin=>uart_tx,tx_busy=>busy,rx_pin=>link_io,
                  rx_payload=>peer_data,rx_valid=>received);
 
-    process(clk, rst)
+    p_send : process(clk, rst)
     begin
         if rst='1' then
-            send<='0'; wait_reply<=0; previous_role<='0';
-            rx_valid<='0'; rx_payload<=(others=>'0');
+            send <= '0';
         elsif rising_edge(clk) then
-            previous_role<=role_slave;
-            send<='0'; rx_valid<='0';
+            send <= '0';
             if previous_role/=role_slave then
-                wait_reply<=0;
+                null;
             else
-                -- Ignore packets echoed from this board and reject wrong role.
-                if received='1' and busy='0' and peer_data(55)/=role_slave and
-                   peer_data(1 downto 0)="00" then
-                    rx_payload<=peer_data; rx_valid<='1';
-                    if role_slave='1' then
-                        wait_reply<=REPLY_GUARD;
-                    end if;
+                if received='1' and busy='0' and peer_data(55)/=role_slave and peer_data(1 downto 0)="00" then
+                    null;
                 elsif wait_reply>0 then
-                    wait_reply<=wait_reply-1;
-                    if wait_reply=1 and role_slave='1' and busy='0' and
-                       to_X01(link_io)='1' then
-                        send<='1';
+                    if wait_reply=1 and role_slave='1' and busy='0' and to_X01(link_io)='1' then
+                        send <= '1';
                     end if;
                 end if;
-                -- Only master can initiate. Slave never transmits unsolicited.
-                if role_slave='0' and frame_start='1' and busy='0' and
-                   to_X01(link_io)='1' then
-                    send<='1';
+                if role_slave='0' and frame_start='1' and busy='0' and to_X01(link_io)='1' then
+                    send <= '1';
+                end if;
+            end if;
+        end if;
+    end process;
+
+    p_wait_reply : process(clk, rst)
+    begin
+        if rst='1' then
+            wait_reply <= 0;
+        elsif rising_edge(clk) then
+            if previous_role/=role_slave then
+                wait_reply <= 0;
+            else
+                if received='1' and busy='0' and peer_data(55)/=role_slave and peer_data(1 downto 0)="00" then
+                    if role_slave='1' then
+                        wait_reply <= REPLY_GUARD;
+                    end if;
+                elsif wait_reply>0 then
+                    wait_reply <= wait_reply-1;
+                end if;
+            end if;
+        end if;
+    end process;
+
+    p_previous_role : process(clk, rst)
+    begin
+        if rst='1' then
+            previous_role <= '0';
+        elsif rising_edge(clk) then
+            previous_role <= role_slave;
+        end if;
+    end process;
+
+    p_rx_valid : process(clk, rst)
+    begin
+        if rst='1' then
+            rx_valid <= '0';
+        elsif rising_edge(clk) then
+            rx_valid <= '0';
+            if previous_role/=role_slave then
+                null;
+            else
+                if received='1' and busy='0' and peer_data(55)/=role_slave and peer_data(1 downto 0)="00" then
+                    rx_valid <= '1';
+                end if;
+            end if;
+        end if;
+    end process;
+
+    p_rx_payload : process(clk, rst)
+    begin
+        if rst='1' then
+            rx_payload <= (others=>'0');
+        elsif rising_edge(clk) then
+            if previous_role/=role_slave then
+                null;
+            else
+                if received='1' and busy='0' and peer_data(55)/=role_slave and peer_data(1 downto 0)="00" then
+                    rx_payload <= peer_data;
                 end if;
             end if;
         end if;
@@ -561,6 +1179,52 @@ architecture Behavioral of sub_moudle_game is
            (d(1)='1' and x<4 and y>=4 and y<18) or
            (d(0)='1' and x>=4 and x<20 and y>=18 and y<22);
     end function;
+
+    -- Shared pure next-step calculation, evaluated from the current game state.
+    type ball_step_t is record
+        x : integer range 0 to 632;
+        y : integer range 0 to 472;
+        dx : integer range -2 to 2;
+        dy : integer range -2 to 2;
+        p1_point : boolean;
+        p2_point : boolean;
+    end record;
+
+    function calc_ball_step(
+        bx, by, vx, vy, paddle1, paddle2 : integer
+    ) return ball_step_t is
+        variable nx, ny, dx, dy : integer;
+        variable point1, point2 : boolean;
+    begin
+        dx := vx; dy := vy;
+        nx := bx + dx; ny := by + dy;
+        point1 := false; point2 := false;
+
+        if ny <= 0 and dy < 0 then
+            ny := 0; dy := 2;
+        elsif ny + BALL_SIZE >= MAX_Y and dy > 0 then
+            ny := MAX_Y - BALL_SIZE; dy := -2;
+        end if;
+
+        if dx > 0 and bx + BALL_SIZE <= P2_X and nx + BALL_SIZE >= P2_X
+           and ny + BALL_SIZE > paddle2 and ny < paddle2 + PADDLE_H then
+            nx := P2_X - BALL_SIZE; dx := -2;
+        elsif dx < 0 and bx >= P1_X + PADDLE_W and nx <= P1_X + PADDLE_W
+              and ny + BALL_SIZE > paddle1 and ny < paddle1 + PADDLE_H then
+            nx := P1_X + PADDLE_W; dx := 2;
+        end if;
+
+        if nx + BALL_SIZE > MAX_X then
+            point1 := true;
+            nx := 316; ny := 236; dx := 2; dy := 2;
+        elsif nx < 0 then
+            point2 := true;
+            nx := 316; ny := 236; dx := -2; dy := 2;
+        end if;
+        return (x => nx, y => ny, dx => dx, dy => dy,
+                p1_point => point1, p2_point => point2);
+    end function;
+
 begin
     score_p1 <= score1;
     score_p2 <= score2;
@@ -571,87 +1235,206 @@ begin
                   std_logic_vector(to_unsigned(score1,7)) &
                   std_logic_vector(to_unsigned(score2,7));
 
-    process(clk_25MHz, rst)
-        variable nx, ny, dx, dy : integer;
+    p_p1_y : process(clk_25MHz, rst)
     begin
         if rst='1' then
-            p1_y <= 210; p2_y <= 210;
-            ball_x <= 316; ball_y <= 236;
-            ball_dx <= 2; ball_dy <= 2;
-            score1 <= 0; score2 <= 0;
+            p1_y <= 210;
+        elsif rising_edge(clk_25MHz) then
+            if pixel_x=0 and pixel_y=480 then
+                if role_slave='1' then
+                    if link_ok='1' then
+                        p1_y <= to_integer(unsigned(remote_state(50 downto 42)));
+                    end if;
+                elsif link_ok='1' then
+                    if btn_sync(3)='1' and p1_y>=10 then
+                        p1_y <= p1_y-4;
+                    elsif btn_sync(2)='1' and p1_y+PADDLE_H<=MAX_Y-10 then
+                        p1_y <= p1_y+4;
+                    end if;
+                end if;
+            end if;
+        end if;
+    end process;
+
+    p_p2_y : process(clk_25MHz, rst)
+    begin
+        if rst='1' then
+            p2_y <= 210;
+        elsif rising_edge(clk_25MHz) then
+            if pixel_x=0 and pixel_y=480 then
+                if role_slave='1' then
+                    if link_ok='1' then
+                        p2_y <= to_integer(unsigned(remote_state(41 downto 33)));
+                    end if;
+                elsif link_ok='1' then
+                    if btn_sync(1)='1' and p2_y>=10 then
+                        p2_y <= p2_y-4;
+                    elsif btn_sync(0)='1' and p2_y+PADDLE_H<=MAX_Y-10 then
+                        p2_y <= p2_y+4;
+                    end if;
+                end if;
+            end if;
+        end if;
+    end process;
+
+    p_ball_x : process(clk_25MHz, rst)
+        variable step : ball_step_t;
+    begin
+        if rst='1' then
+            ball_x <= 316;
+        elsif rising_edge(clk_25MHz) then
+            if pixel_x=0 and pixel_y=480 then
+                if role_slave='1' then
+                    if link_ok='1' then
+                        ball_x <= to_integer(unsigned(remote_state(32 downto 23)));
+                    end if;
+                elsif link_ok='1' then
+                    step := calc_ball_step(ball_x, ball_y, ball_dx, ball_dy, p1_y, p2_y);
+                    ball_x <= step.x;
+                end if;
+            end if;
+        end if;
+    end process;
+
+    p_ball_y : process(clk_25MHz, rst)
+        variable step : ball_step_t;
+    begin
+        if rst='1' then
+            ball_y <= 236;
+        elsif rising_edge(clk_25MHz) then
+            if pixel_x=0 and pixel_y=480 then
+                if role_slave='1' then
+                    if link_ok='1' then
+                        ball_y <= to_integer(unsigned(remote_state(22 downto 14)));
+                    end if;
+                elsif link_ok='1' then
+                    step := calc_ball_step(ball_x, ball_y, ball_dx, ball_dy, p1_y, p2_y);
+                    ball_y <= step.y;
+                end if;
+            end if;
+        end if;
+    end process;
+
+    p_ball_dx : process(clk_25MHz, rst)
+        variable step : ball_step_t;
+    begin
+        if rst='1' then
+            ball_dx <= 2;
+        elsif rising_edge(clk_25MHz) then
+            if pixel_x=0 and pixel_y=480 then
+                if role_slave='1' then
+                    null;
+                elsif link_ok='1' then
+                    step := calc_ball_step(ball_x, ball_y, ball_dx, ball_dy, p1_y, p2_y);
+                    ball_dx <= step.dx;
+                end if;
+            end if;
+        end if;
+    end process;
+
+    p_ball_dy : process(clk_25MHz, rst)
+        variable step : ball_step_t;
+    begin
+        if rst='1' then
+            ball_dy <= 2;
+        elsif rising_edge(clk_25MHz) then
+            if pixel_x=0 and pixel_y=480 then
+                if role_slave='1' then
+                    null;
+                elsif link_ok='1' then
+                    step := calc_ball_step(ball_x, ball_y, ball_dx, ball_dy, p1_y, p2_y);
+                    ball_dy <= step.dy;
+                end if;
+            end if;
+        end if;
+    end process;
+
+    p_score1 : process(clk_25MHz, rst)
+        variable step : ball_step_t;
+    begin
+        if rst='1' then
+            score1 <= 0;
+        elsif rising_edge(clk_25MHz) then
+            if pixel_x=0 and pixel_y=480 then
+                if role_slave='1' then
+                    if link_ok='1' then
+                        score1 <= to_integer(unsigned(remote_state(13 downto 7)));
+                    end if;
+                elsif link_ok='1' then
+                    step := calc_ball_step(ball_x, ball_y, ball_dx, ball_dy, p1_y, p2_y);
+                    if step.p1_point then
+                        if score1=99 then
+                            score1 <= 0;
+                        else
+                            score1 <= score1+1;
+                        end if;
+                    end if;
+                end if;
+            end if;
+        end if;
+    end process;
+
+    p_score2 : process(clk_25MHz, rst)
+        variable step : ball_step_t;
+    begin
+        if rst='1' then
+            score2 <= 0;
+        elsif rising_edge(clk_25MHz) then
+            if pixel_x=0 and pixel_y=480 then
+                if role_slave='1' then
+                    if link_ok='1' then
+                        score2 <= to_integer(unsigned(remote_state(6 downto 0)));
+                    end if;
+                elsif link_ok='1' then
+                    step := calc_ball_step(ball_x, ball_y, ball_dx, ball_dy, p1_y, p2_y);
+                    if step.p2_point then
+                        if score2=99 then
+                            score2 <= 0;
+                        else
+                            score2 <= score2+1;
+                        end if;
+                    end if;
+                end if;
+            end if;
+        end if;
+    end process;
+
+    p_btn_meta : process(clk_25MHz, rst)
+    begin
+        if rst='1' then
             btn_meta <= (others => '0');
-            btn_sync <= (others => '0');
         elsif rising_edge(clk_25MHz) then
             btn_meta <= btn_p1_up & btn_p1_down & btn_p2_up & btn_p2_down;
-            btn_sync <= btn_meta;
-            -- Update once per frame, during vertical blanking.
-            if pixel_x=0 and pixel_y=480 then
-              if role_slave='1' then
-                -- Slave only copies master state; never calculates collisions.
-                if link_ok='1' then
-                    p1_y <= to_integer(unsigned(remote_state(50 downto 42)));
-                    p2_y <= to_integer(unsigned(remote_state(41 downto 33)));
-                    ball_x <= to_integer(unsigned(remote_state(32 downto 23)));
-                    ball_y <= to_integer(unsigned(remote_state(22 downto 14)));
-                    score1 <= to_integer(unsigned(remote_state(13 downto 7)));
-                    score2 <= to_integer(unsigned(remote_state(6 downto 0)));
-                end if;
-              elsif link_ok='1' then
-                if btn_sync(3)='1' and p1_y>=10 then p1_y <= p1_y-4;
-                elsif btn_sync(2)='1' and p1_y+PADDLE_H<=MAX_Y-10 then p1_y <= p1_y+4;
-                end if;
-                if btn_sync(1)='1' and p2_y>=10 then p2_y <= p2_y-4;
-                elsif btn_sync(0)='1' and p2_y+PADDLE_H<=MAX_Y-10 then p2_y <= p2_y+4;
-                end if;
+        end if;
+    end process;
 
-                dx := ball_dx; dy := ball_dy;
-                nx := ball_x + dx; ny := ball_y + dy;
-                if ny<=0 and dy<0 then ny:=0; dy:=2;
-                elsif ny+BALL_SIZE>=MAX_Y and dy>0 then ny:=MAX_Y-BALL_SIZE; dy:=-2;
-                end if;
-                if dx>0 and ball_x+BALL_SIZE<=P2_X and nx+BALL_SIZE>=P2_X
-                   and ny+BALL_SIZE>p2_y and ny<p2_y+PADDLE_H then
-                    nx:=P2_X-BALL_SIZE; dx:=-2;
-                elsif dx<0 and ball_x>=P1_X+PADDLE_W and nx<=P1_X+PADDLE_W
-                   and ny+BALL_SIZE>p1_y and ny<p1_y+PADDLE_H then
-                    nx:=P1_X+PADDLE_W; dx:=2;
-                end if;
-                -- Right miss => player 1 scores. Left miss => player 2 scores.
-                if nx+BALL_SIZE>MAX_X then
-                    if score1=99 then score1<=0; else score1<=score1+1; end if;
-                    nx:=316; ny:=236; dx:=2; dy:=2;
-                elsif nx<0 then
-                    if score2=99 then score2<=0; else score2<=score2+1; end if;
-                    nx:=316; ny:=236; dx:=-2; dy:=2;
-                end if;
-                ball_x<=nx; ball_y<=ny;
-                ball_dx<=dx; ball_dy<=dy;
-              end if;
-            end if;
+    p_btn_sync : process(clk_25MHz, rst)
+    begin
+        if rst='1' then
+            btn_sync <= (others => '0');
+        elsif rising_edge(clk_25MHz) then
+            btn_sync <= btn_meta;
         end if;
     end process;
 
     -- Top-center scoreboard: two red digits, white colon, two blue digits.
     -- Overall area x=258..381, y=12..51; center = x=320.
-    process(disp_en_internal, pixel_x, pixel_y, p1_y, p2_y, ball_x, ball_y, score1, score2)
+    p_rgb : process(disp_en_internal, pixel_x, pixel_y, p1_y, p2_y, ball_x, ball_y, score1, score2)
     begin
         rgb <= x"000";
         if disp_en_internal='1' then
-            if digit_on(score1/10,pixel_x-258,pixel_y-12) or
-               digit_on(score1 mod 10,pixel_x-286,pixel_y-12) then
-                rgb<=x"F00";
-            elsif pixel_x>=317 and pixel_x<323 and
-                  ((pixel_y>=23 and pixel_y<29) or (pixel_y>=35 and pixel_y<41)) then
-                rgb<=x"FFF";
-            elsif digit_on(score2/10,pixel_x-330,pixel_y-12) or
-                  digit_on(score2 mod 10,pixel_x-358,pixel_y-12) then
-                rgb<=x"00F";
+            if digit_on(score1/10,pixel_x-258,pixel_y-12) or digit_on(score1 mod 10,pixel_x-286,pixel_y-12) then
+                rgb <= x"F00";
+            elsif pixel_x>=317 and pixel_x<323 and ((pixel_y>=23 and pixel_y<29) or (pixel_y>=35 and pixel_y<41)) then
+                rgb <= x"FFF";
+            elsif digit_on(score2/10,pixel_x-330,pixel_y-12) or digit_on(score2 mod 10,pixel_x-358,pixel_y-12) then
+                rgb <= x"00F";
             elsif pixel_x>=P1_X and pixel_x<P1_X+PADDLE_W and pixel_y>=p1_y and pixel_y<p1_y+PADDLE_H then
-                rgb<=x"FF0";
+                rgb <= x"FF0";
             elsif pixel_x>=P2_X and pixel_x<P2_X+PADDLE_W and pixel_y>=p2_y and pixel_y<p2_y+PADDLE_H then
-                rgb<=x"FF0";
+                rgb <= x"FF0";
             elsif pixel_x>=ball_x and pixel_x<ball_x+BALL_SIZE and pixel_y>=ball_y and pixel_y<ball_y+BALL_SIZE then
-                rgb<=x"FFF";
+                rgb <= x"FFF";
             end if;
         end if;
     end process;
@@ -675,18 +1458,30 @@ architecture Behavioral of sub_moudle_sync is
     signal h_count : integer range 0 to 799 := 0;
     signal v_count : integer range 0 to 524 := 0;
 begin
-    process(clk_25MHz, rst)
+    p_h_count : process(clk_25MHz, rst)
     begin
         if rst = '1' then
             h_count <= 0;
-            v_count <= 0;
         elsif rising_edge(clk_25MHz) then
             if h_count = 799 then
                 h_count <= 0;
-                if v_count = 524 then v_count <= 0;
-                else v_count <= v_count + 1;
+            else
+                h_count <= h_count + 1;
+            end if;
+        end if;
+    end process;
+
+    p_v_count : process(clk_25MHz, rst)
+    begin
+        if rst = '1' then
+            v_count <= 0;
+        elsif rising_edge(clk_25MHz) then
+            if h_count = 799 then
+                if v_count = 524 then
+                    v_count <= 0;
+                else
+                    v_count <= v_count + 1;
                 end if;
-            else h_count <= h_count + 1;
             end if;
         end if;
     end process;
@@ -752,10 +1547,21 @@ begin
     u_fb : BUFG port map(I=>fb_raw,O=>fb);
     u_pix : BUFG port map(I=>clk_pix_raw,O=>clk_pix);
     video_rst <= rst or not locked;
-    process(clk_pix, video_rst)
+    p_reset_meta : process(clk_pix, video_rst)
     begin
-        if video_rst='1' then reset_meta<='1'; reset_sync<='1';
-        elsif rising_edge(clk_pix) then reset_meta<='0'; reset_sync<=reset_meta;
+        if video_rst='1' then
+            reset_meta <= '1';
+        elsif rising_edge(clk_pix) then
+            reset_meta <= '0';
+        end if;
+    end process;
+
+    p_reset_sync : process(clk_pix, video_rst)
+    begin
+        if video_rst='1' then
+            reset_sync <= '1';
+        elsif rising_edge(clk_pix) then
+            reset_sync <= reset_meta;
         end if;
     end process;
 
@@ -778,26 +1584,104 @@ begin
         port map(clk=>clk_pix,rst=>reset_sync,role_slave=>role_slave,
                  frame_start=>tx_start,tx_payload=>tx_data,
                  link_io=>link_io,rx_payload=>rx_data,rx_valid=>rx_valid);
-    process(clk_pix, reset_sync)
+    p_role_meta : process(clk_pix, reset_sync)
     begin
         if reset_sync='1' then
-            role_meta<='0'; role_slave<='0'; role_prev<='0';
-            local_meta<="00"; local_btn<="00"; remote_btn<="00";
-            remote_state<=(others=>'0'); age<=8;
+            role_meta <= '0';
         elsif rising_edge(clk_pix) then
-            role_meta<=role_sel; role_slave<=role_meta; role_prev<=role_slave;
-            local_meta<=btn_up & btn_down; local_btn<=local_meta;
+            role_meta <= role_sel;
+        end if;
+    end process;
+
+    p_role_slave : process(clk_pix, reset_sync)
+    begin
+        if reset_sync='1' then
+            role_slave <= '0';
+        elsif rising_edge(clk_pix) then
+            role_slave <= role_meta;
+        end if;
+    end process;
+
+    p_role_prev : process(clk_pix, reset_sync)
+    begin
+        if reset_sync='1' then
+            role_prev <= '0';
+        elsif rising_edge(clk_pix) then
+            role_prev <= role_slave;
+        end if;
+    end process;
+
+    p_local_meta : process(clk_pix, reset_sync)
+    begin
+        if reset_sync='1' then
+            local_meta <= "00";
+        elsif rising_edge(clk_pix) then
+            local_meta <= btn_up & btn_down;
+        end if;
+    end process;
+
+    p_local_btn : process(clk_pix, reset_sync)
+    begin
+        if reset_sync='1' then
+            local_btn <= "00";
+        elsif rising_edge(clk_pix) then
+            local_btn <= local_meta;
+        end if;
+    end process;
+
+    p_remote_btn : process(clk_pix, reset_sync)
+    begin
+        if reset_sync='1' then
+            remote_btn <= "00";
+        elsif rising_edge(clk_pix) then
             if role_slave/=role_prev then
-                age<=8; remote_btn<="00";
+                remote_btn <= "00";
             elsif rx_valid='1' and rx_data(55)/=role_slave and rx_data(1 downto 0)="00" then
                 if role_slave='0' then
-                    remote_btn<=rx_data(54 downto 53); age<=0;
-                elsif valid_state(rx_data(52 downto 2)) then
-                    remote_state<=rx_data(52 downto 2); age<=0;
+                    remote_btn <= rx_data(54 downto 53);
                 end if;
             elsif x=0 and y=480 then
-                if age<8 then age<=age+1; end if;
-                if age>=7 then remote_btn<="00"; end if;
+                if age>=7 then
+                    remote_btn <= "00";
+                end if;
+            end if;
+        end if;
+    end process;
+
+    p_remote_state : process(clk_pix, reset_sync)
+    begin
+        if reset_sync='1' then
+            remote_state <= (others=>'0');
+        elsif rising_edge(clk_pix) then
+            if role_slave/=role_prev then
+                null;
+            elsif rx_valid='1' and rx_data(55)/=role_slave and rx_data(1 downto 0)="00" then
+                if role_slave='0' then
+                    null;
+                elsif valid_state(rx_data(52 downto 2)) then
+                    remote_state <= rx_data(52 downto 2);
+                end if;
+            end if;
+        end if;
+    end process;
+
+    p_age : process(clk_pix, reset_sync)
+    begin
+        if reset_sync='1' then
+            age <= 8;
+        elsif rising_edge(clk_pix) then
+            if role_slave/=role_prev then
+                age <= 8;
+            elsif rx_valid='1' and rx_data(55)/=role_slave and rx_data(1 downto 0)="00" then
+                if role_slave='0' then
+                    age <= 0;
+                elsif valid_state(rx_data(52 downto 2)) then
+                    age <= 0;
+                end if;
+            elsif x=0 and y=480 then
+                if age<8 then
+                    age <= age+1;
+                end if;
             end if;
         end if;
     end process;
@@ -809,29 +1693,43 @@ begin
     u_hdmi_clk : ODDR
         generic map(DDR_CLK_EDGE=>"SAME_EDGE")
         port map(C=>clk_pix,CE=>'1',D1=>'1',D2=>'0',Q=>hdmi_clk,R=>'0',S=>'0');
-    process(clk_pix)
+    p_hdmi_hsync : process(clk_pix)
+    begin
+        if falling_edge(clk_pix) then
+            hdmi_hsync <= hs;
+        end if;
+    end process;
+
+    p_hdmi_vsync : process(clk_pix)
+    begin
+        if falling_edge(clk_pix) then
+            hdmi_vsync <= vs;
+        end if;
+    end process;
+
+    p_hdmi_d : process(clk_pix)
         variable ycbcr : std_logic_vector(23 downto 0);
     begin
         if falling_edge(clk_pix) then
-            hdmi_hsync<=hs; hdmi_vsync<=vs;
-            -- Fixed game palette: packed Y, Cb, Cr (8-bit BT.601).
-            -- Black requires Y=16 and neutral Cb=Cr=128, not zero chroma.
             case rgb is
-                when x"F00" => ycbcr := x"515AF0"; -- red
-                when x"00F" => ycbcr := x"29F06E"; -- blue
-                when x"FF0" => ycbcr := x"D21092"; -- yellow
-                when x"FFF" => ycbcr := x"EB8080"; -- white
-                when others => ycbcr := x"108080"; -- black
+                when x"F00" =>
+                    ycbcr := x"515AF0";
+                when x"00F" =>
+                    ycbcr := x"29F06E";
+                when x"FF0" =>
+                    ycbcr := x"D21092";
+                when x"FFF" =>
+                    ycbcr := x"EB8080";
+                when others =>
+                    ycbcr := x"108080";
             end case;
-            -- Table 18, style 1: ADV D[15:8]=Y, D[23:16]=Cb/Cr.
-            -- The EGO-XZ7 schematic swaps byte positions relative to ADV.
-            hdmi_d(7 downto 0)<=ycbcr(23 downto 16);
+            hdmi_d(7 downto 0) <= ycbcr(23 downto 16);
             if (x mod 2)=0 then
-                hdmi_d(15 downto 8)<=ycbcr(15 downto 8); -- even pixel: Cb
+                hdmi_d(15 downto 8) <= ycbcr(15 downto 8);
             else
-                hdmi_d(15 downto 8)<=ycbcr(7 downto 0);  -- odd pixel: Cr
+                hdmi_d(15 downto 8) <= ycbcr(7 downto 0);
             end if;
-            hdmi_d(23 downto 16)<=(others=>'0'); -- unused ADV D[7:0]
+            hdmi_d(23 downto 16) <= (others=>'0');
         end if;
     end process;
 end architecture;
