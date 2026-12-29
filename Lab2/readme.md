@@ -10,7 +10,6 @@
 
 ``` mermaid
 stateDiagram-v2
-    [*] --> LED_OFF : rst = 1
 
     LED_OFF --> LED_OFF : OFF 計數未完成
     LED_OFF --> LED_OFF : 下一週期亮度為 0%
