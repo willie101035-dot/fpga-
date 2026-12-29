@@ -93,34 +93,11 @@ flowchart TD
 
 ### tcpes
 
-100 MHz 系統時脈每 4 cycles 產生一次 pixel_ce，等效像素更新速率為 25 MHz。
+![VGA timing waveforms](./tcpes.svg)
 
-```text
-clk cycle   0 1 2 3 4 5 6 7 8 9 10 11
-pix_div     0 1 2 3 0 1 2 3 0 1  2  3
-pixel_ce    0 0 0 1 0 0 0 1 0 0  0  1
-h_count     N N N N N+1   N+1   N+2
-```
+100 MHz 系統時脈每 4 cycles 產生一次 pixel_ce。有效顯示區為 640 × 480，一個影格約 16.8 ms（59.52 Hz）。
 
-VGA 掃描時序示意（依程式推導，非實測波形）：
-
-```text
-水平 h_count  0       640 656      752 800
-              | Active |FP| HSYNC   |BP|
-HSYNC         ----------+__________+----  (低有效)
-
-垂直 v_count  0       480 490 492      525
-              | Active |FP|VS|   BP    |
-VSYNC         ----------+__+-----------  (低有效)
-frame_ce                 ↑ (h_count=0, v_count=480)
-```
-
-| 時序 | Visible | Front porch | Sync pulse | Back porch | Total |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 水平（pixels） | 640 | 16 | 96 | 48 | 800 |
-| 垂直（lines） | 480 | 10 | 2 | 33 | 525 |
-
-一個影格約 16.8 ms（59.52 Hz），遊戲位置及分數在垂直消隱期間更新一次，顯示有效區為 640 × 480。
+波形依 RTL 推導，非實機量測。
 
 ### vga_pingpong
 
