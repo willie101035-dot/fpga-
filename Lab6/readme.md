@@ -1,6 +1,128 @@
 # VGA_pingpong_ball
 
-## 程式碼
+## 技術文件
+
+### 架構圖
+
+```mermaid
+flowchart LR
+    CLK[clk 100 MHz] --> DIV[p_pixel_div]
+    DIV -->|pixel_ce 25 MHz| H[p_h_count]
+    DIV --> V[p_v_count]
+    H --> V
+    H -->|h_count| SYNC[VGA 同步與 frame_ce]
+    V -->|v_count| SYNC
+    BTN[四個玩家按鍵] --> META[p_btn_meta]
+    META --> BTN_SYNC[p_btn_sync]
+    BTN_SYNC --> PAD[p_p1_y / p_p2_y]
+    SYNC -->|frame_ce| PAD
+    PAD --> BALL[p_ball_next]
+    BALL --> REG[球的位置與方向暫存器]
+    REG --> BALL
+    SYNC -->|frame_ce| REG
+    BALL --> SCORE[p_score1 / p_score2]
+    SYNC -->|frame_ce| SCORE
+    PAD --> RGB[p_render]
+    REG --> RGB
+    SCORE --> RGB
+    H --> RGB
+    V --> RGB
+    RGB -->|R / G / B 各 4 bits| VGA[VGA 螢幕]
+    SYNC -->|HSYNC / VSYNC| VGA
+```
+
+### breakdown
+
+以下為單一 entity vga_pingpong 內部 process 與功能方塊，並非獨立 entity。
+
+```mermaid
+flowchart TD
+    A[vga_pingpong] --> B[時脈與 VGA 掃描]
+    B --> B1[p_pixel_div]
+    B --> B2[p_h_count]
+    B --> B3[p_v_count]
+    A --> C[按鍵同步]
+    C --> C1[p_btn_meta]
+    C --> C2[p_btn_sync]
+    A --> D[球拍控制]
+    D --> D1[p_p1_y]
+    D --> D2[p_p2_y]
+    A --> E[球與碰撞]
+    E --> E1[p_ball_next]
+    E --> E2[p_ball_x / p_ball_y]
+    E --> E3[p_ball_dx / p_ball_dy]
+    A --> F[分數]
+    F --> F1[p_score1]
+    F --> F2[p_score2]
+    A --> G[p_render]
+```
+
+### FSM
+
+原始 VHDL 沒有宣告 FSM state；以下以球的位置與方向更新、反彈及得分條件表示等效控制流程。
+
+```mermaid
+stateDiagram-v2
+    [*] --> WAIT_FRAME: Reset 後置中
+    WAIT_FRAME --> UPDATE: frame_ce = 1
+    UPDATE --> BOUNCE: 撞到上下邊界或球拍且未出界
+    UPDATE --> SCORE_P1: 右側出界
+    UPDATE --> SCORE_P2: 左側出界
+    UPDATE --> WAIT_FRAME: 正常移動
+    BOUNCE --> WAIT_FRAME: 更新位置與方向
+    SCORE_P1 --> WAIT_FRAME: 左方加分，球回中心
+    SCORE_P2 --> WAIT_FRAME: 右方加分，球回中心
+```
+
+### AOV
+
+```mermaid
+flowchart TD
+    A([一次影格更新開始]) --> B[讀取同步後按鍵]
+    B --> C[計算球拍下一位置]
+    B --> D[計算球下一位置]
+    D --> E[判斷上下邊界]
+    E --> F[判斷球拍碰撞]
+    F --> G[判斷左右出界]
+    G --> H[更新分數及球位置與方向]
+    C --> I[影格狀態暫存]
+    H --> I
+    I --> J[依掃描座標輸出 RGB]
+    J --> K([一次影格更新結束])
+```
+
+### tcpes
+
+100 MHz 系統時脈每 4 cycles 產生一次 pixel_ce，等效像素更新速率為 25 MHz。
+
+```text
+clk cycle   0 1 2 3 4 5 6 7 8 9 10 11
+pix_div     0 1 2 3 0 1 2 3 0 1  2  3
+pixel_ce    0 0 0 1 0 0 0 1 0 0  0  1
+h_count     N N N N N+1   N+1   N+2
+```
+
+VGA 掃描時序示意（依程式推導，非實測波形）：
+
+```text
+水平 h_count  0       640 656      752 800
+              | Active |FP| HSYNC   |BP|
+HSYNC         ----------+__________+----  (低有效)
+
+垂直 v_count  0       480 490 492      525
+              | Active |FP|VS|   BP    |
+VSYNC         ----------+__+-----------  (低有效)
+frame_ce                 ↑ (h_count=0, v_count=480)
+```
+
+| 時序 | Visible | Front porch | Sync pulse | Back porch | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 水平（pixels） | 640 | 16 | 96 | 48 | 800 |
+| 垂直（lines） | 480 | 10 | 2 | 33 | 525 |
+
+一個影格約 16.8 ms（59.52 Hz），遊戲位置及分數在垂直消隱期間更新一次，顯示有效區為 640 × 480。
+
+### vga_pingpong
 
 ```vhdl
 library IEEE;
@@ -380,3 +502,7 @@ begin
     vga_b <= rgb(3 downto 0);
 end architecture;
 ```
+
+## FPGA板
+
+實機展示影片待補。
