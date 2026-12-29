@@ -1,5 +1,135 @@
 # 雙板單線通訊VGA+PingPong
-## 程式碼
+## 技術文件
+
+### 架構圖
+
+```mermaid
+flowchart LR
+    CLK[100 MHz clk] --> MMCM[MMCM / BUFG<br/>25.2 MHz]
+    CLK --> I2C[adv7511_init]
+    BTN[btn_up / btn_down / role_sel] --> TOP[top_module]
+    MMCM --> SYNC[sub_moudle_sync]
+    MMCM --> TOP
+    SYNC -->|pixel_x / pixel_y / DE| GAME[sub_moudle_game]
+    TOP -->|local_btn / remote_btn / remote_state| GAME
+    GAME -->|game_state 51 bits| TOP
+    TOP -->|tx_data 56 bits| LINK[link_serial]
+    LINK -->|rx_data / rx_valid| TOP
+    LINK <--> UART[uart_packet]
+    LINK <-->|link_io 單線半雙工| PEER[另一塊 FPGA]
+    GAME -->|RGB 12 bits| HDMI[YCbCr 4:2:2 輸出]
+    SYNC -->|HSYNC / VSYNC| HDMI
+    HDMI --> ADV[ADV7511]
+    I2C -->|SCL / SDA| ADV
+    ADV --> MON[HDMI 螢幕]
+```
+
+### breakdown
+
+```mermaid
+flowchart TD
+    A[top_module] --> B[MMCM / BUFG]
+    A --> C[sub_moudle_sync]
+    A --> D[sub_moudle_game]
+    A --> E[link_serial]
+    E --> F[uart_packet]
+    A --> G[adv7511_init]
+    A --> H[HDMI 色彩與時脈輸出]
+```
+
+### FSM
+
+#### uart_packet（接收）
+
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE
+    IDLE --> START_BIT: 偵測下降緣
+    START_BIT --> IDLE: 起始位元無效
+    START_BIT --> DATA_BITS: 起始位元為 0
+    DATA_BITS --> DATA_BITS: 未收完 8 bits
+    DATA_BITS --> STOP_BIT: 收完 8 bits
+    STOP_BIT --> IDLE: 取樣停止位元並處理 byte
+```
+
+#### adv7511_init
+
+```mermaid
+stateDiagram-v2
+    [*] --> WAIT_POWER
+    WAIT_POWER --> START_A: 等待完成
+    START_A --> START_B
+    START_B --> BIT_LOW
+    BIT_LOW --> BIT_RISE
+    BIT_RISE --> BIT_HIGH
+    BIT_HIGH --> BIT_HIGH: SCL 尚未為高
+    BIT_HIGH --> BIT_FALL: SCL 為高
+    BIT_FALL --> BIT_LOW: 尚有資料位元
+    BIT_FALL --> ACK_LOW: 8 bits 完成
+    ACK_LOW --> ACK_RISE
+    ACK_RISE --> ACK_HIGH
+    ACK_HIGH --> ACK_HIGH: SCL 尚未為高
+    ACK_HIGH --> ACK_FALL: 取樣 ACK
+    ACK_FALL --> BIT_LOW: 成功且尚有 byte
+    ACK_FALL --> STOP_LOW: 失敗或 3 bytes 完成
+    STOP_LOW --> STOP_RISE
+    STOP_RISE --> STOP_HIGH
+    STOP_HIGH --> STOP_HIGH: SCL 尚未為高
+    STOP_HIGH --> NEXT_REG: SCL 為高
+    NEXT_REG --> WAIT_POWER: NACK 重試
+    NEXT_REG --> START_A: 下一暫存器
+    NEXT_REG --> FINISH: 完成全部設定
+    FINISH --> FINISH
+```
+
+### AOV
+
+```mermaid
+flowchart TD
+    A([一個影格開始]) --> B[Master 讀取本地與前次遠端按鍵]
+    B --> C[更新球拍與球的位置]
+    C --> D[判斷碰撞及計分]
+    D --> E[組合 56-bit payload]
+    E --> F[Master 傳送封包]
+    F --> G[Slave 驗證封包並儲存遊戲狀態]
+    G --> H[等待 12 個 bit 時間]
+    H --> I[Slave 回傳本地按鍵與狀態]
+    I --> J[Master 驗證並儲存遠端按鍵]
+    J --> K([本次通訊完成])
+```
+
+### tcpes
+
+```mermaid
+sequenceDiagram
+    participant M as Master
+    participant L as link_io
+    participant S as Slave
+    Note over M,S: 25.2 MHz / 50 kbaud，閒置為高
+    M->>L: 90 bits，約 1.8 ms
+    L->>S: A5 + 56-bit payload + XOR checksum
+    Note over S: 驗證角色、保留位元及 checksum
+    Note over L,S: REPLY_GUARD = 12 bits，約 240 us
+    S->>L: 90 bits，約 1.8 ms
+    L->>M: 回覆封包
+    Note over M: rx_valid 有效時儲存遠端按鍵
+```
+
+UART 8N1 時序示意（A5，LSB first，每個 bit 為 20 us；非實測波形）：
+
+```text
+bit      idle ST D0 D1 D2 D3 D4 D5 D6 D7 SP idle
+link_io     1  0  1  0  1  0  0  1  0  1  1    1
+```
+
+| 訊號 | 說明 |
+| --- | --- |
+| tx_start | Master 在 (x=8, y=480) 發出傳送要求 |
+| tx_data[55:0] | role_slave (1) + local_btn (2) + game_state (51) + 00 (2) |
+| link_io | Open-drain：只拉低或高阻抗，需上拉 |
+| rx_valid | 封包通過 UART checksum、角色及保留位元檢查後有效 |
+| link_ok | age < 8 時有效；斷線後停止更新遊戲狀態 |
+
 ### adv7511_init
 ``` vhdl
 library IEEE;
@@ -679,3 +809,7 @@ begin
     end process;
 end architecture;
 ```
+
+## FPGA板
+
+實機展示影片待補。
