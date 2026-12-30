@@ -131,6 +131,7 @@ flowchart TD
 ### FSM
 
 ```mermaid
+flowchart TD
     WAIT_FRAME --> UPDATE: frame_ce = 1
     UPDATE --> BOUNCE: 撞到上下邊界或球拍且未出界
     UPDATE --> SCORE_P1: 右側出界
