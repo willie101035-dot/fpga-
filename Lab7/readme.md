@@ -29,13 +29,10 @@ flowchart LR
 ```mermaid
 flowchart TD
     A[top_module] --> B[時脈與重置]
-    A --> C[u_sync / sub_moudle_sync]
-    A --> D[u_game / sub_moudle_game]
-    A --> E[u_link / link_serial]
-    E --> F[u_uart / uart_packet]
-    A --> G[u_init / adv7511_init]
-    A --> H[角色與封包控制]
-    A --> I[HDMI 輸出]
+    A --> C[sub_moudle_sync]
+    A --> D[sub_moudle_game]
+    A --> E[link_serial]
+    A --> G[adv7511_init]
 ```
 
 #### top_module（13 processes）
