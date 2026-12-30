@@ -28,7 +28,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    A[top_module] --> B[時脈與重置]
+    A[top_module]
     A --> C[sub_moudle_sync]
     A --> D[sub_moudle_game]
     A --> E[link_serial]
