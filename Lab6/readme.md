@@ -52,6 +52,38 @@
 | vga_g[3:0] | 4 | 綠色色彩訊號 |
 | vga_b[3:0] | 4 | 藍色色彩訊號 |
 
+## 使用腳位
+
+### Input
+
+| Signal | FPGA Pin | Description |
+|---|---|---|
+| clk | Y9 | 100 MHz 系統時脈 |
+| rst | P16 | 系統重置 |
+| btn_p1_up | T18 | 左球拍向上 |
+| btn_p1_down | R16 | 左球拍向下 |
+| btn_p2_up | N15 | 右球拍向上 |
+| btn_p2_down | R18 | 右球拍向下 |
+
+### Output
+
+| Signal | FPGA Pin | JA2 Pin | Description |
+|---|---|---|---|
+| vga_hsync | AA11 | 8 | 水平同步訊號 |
+| vga_vsync | AB11 | 10 | 垂直同步訊號 |
+| vga_r[0] | AB10 | 11 | 紅色色彩 Bit 0 |
+| vga_r[1] | AB9 | 13 | 紅色色彩 Bit 1 |
+| vga_r[2] | AA6 | 15 | 紅色色彩 Bit 2 |
+| vga_r[3] | Y11 | 19 | 紅色色彩 Bit 3 |
+| vga_g[0] | Y10 | 21 | 綠色色彩 Bit 0 |
+| vga_g[1] | AB6 | 23 | 綠色色彩 Bit 1 |
+| vga_g[2] | Y4 | 29 | 綠色色彩 Bit 2 |
+| vga_g[3] | AA4 | 31 | 綠色色彩 Bit 3 |
+| vga_b[0] | R6 | 33 | 藍色色彩 Bit 0 |
+| vga_b[1] | T6 | 35 | 藍色色彩 Bit 1 |
+| vga_b[2] | U4 | 37 | 藍色色彩 Bit 2 |
+| vga_b[3] | AA7 | 12 | 藍色色彩 Bit 3 |
+
 ### I/O Summary
 
 | Type | Pins |
@@ -60,7 +92,10 @@
 | Output | 14 |
 | Total | 20 |
 
-> 按鍵腳位為建議配置，VGA 實體腳位依外接模組及 XDC 約束檔設定。
+- FPGA Board：EGO-XZ7
+- I/O Standard：LVCMOS33
+- System Clock：100 MHz
+
 ## 技術文件
 
 ### 架構圖
