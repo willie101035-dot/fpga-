@@ -1,10 +1,11 @@
+# PWM 呼吸燈
 
-##  技術文件
+## 技術文件
 
 ### 架構圖
 <img width="1774" height="887" alt="PWM 呼吸燈 VHDL 架構圖" src="https://github.com/user-attachments/assets/a9caa078-3d35-442f-b276-ef1c96e1e34a" />
 
-### breakdown　
+### breakdown
 <img width="1167" height="176" alt="image" src="https://github.com/user-attachments/assets/db39e38b-862e-4334-8e58-6f0d87506931" />
 
 ### FSM
