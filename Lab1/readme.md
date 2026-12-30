@@ -1,3 +1,29 @@
+# 雙向計數器
+
+## 技術文件
+
+### 架構圖
+
+<img width="793" height="306" alt="image" src="https://github.com/user-attachments/assets/4e3b3145-24b7-4d77-970d-22a56617115f" />
+
+### breakdown
+
+<img width="490" height="326" alt="image" src="https://github.com/user-attachments/assets/eddca6c9-5c21-4419-b792-bc9d28d2d67f" />
+
+### AOV
+
+<img width="609" height="375" alt="image" src="https://github.com/user-attachments/assets/f39f70e0-9ac4-44e8-90cc-33047f362076" />
+
+### MSC
+
+<img width="1040" height="353" alt="image" src="https://github.com/user-attachments/assets/6a8f4b08-736d-4a1a-84f5-f7f1b9b8da2d" />
+
+### 波形圖
+
+<img width="1537" height="698" alt="Image" src="https://github.com/user-attachments/assets/5defec92-80a9-40d0-adb2-c8ace8778111" />
+
+### updncounter_v2
+
 ```vhdl
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
@@ -85,24 +111,7 @@ begin
 
 end Behavioral;
 ```
-# 技術文件
-## 波形圖
-<img width="1537" height="698" alt="Image" src="https://github.com/user-attachments/assets/5defec92-80a9-40d0-adb2-c8ace8778111" />
-
-## 架構圖
-<img width="793" height="306" alt="image" src="https://github.com/user-attachments/assets/4e3b3145-24b7-4d77-970d-22a56617115f" />
-
-## MSC
-<img width="1040" height="353" alt="image" src="https://github.com/user-attachments/assets/6a8f4b08-736d-4a1a-84f5-f7f1b9b8da2d" />
-
-## break down
-<img width="490" height="326" alt="image" src="https://github.com/user-attachments/assets/eddca6c9-5c21-4419-b792-bc9d28d2d67f" />
-
-## AOV
-<img width="609" height="375" alt="image" src="https://github.com/user-attachments/assets/f39f70e0-9ac4-44e8-90cc-33047f362076" />
 
 ## FPGA板
 
 https://github.com/user-attachments/assets/8ddda7bf-457c-418a-ac13-3c24c14deb33
-
-
