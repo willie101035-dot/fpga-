@@ -33,29 +33,6 @@
 
 ### Input
 
-| Signal | Pin | Bits | Description |
-|---|---|---:|---|
-| clk | Y9 | 1 | 100 MHz 系統時脈 |
-| rst | P16 | 1 | 系統重置 |
-| btn_p1_up | T18 | 1 | 左球拍向上 |
-| btn_p1_down | R16 | 1 | 左球拍向下 |
-| btn_p2_up | N15 | 1 | 右球拍向上 |
-| btn_p2_down | R18 | 1 | 右球拍向下 |
-
-### Output
-
-| Signal | Bits | Description |
-|---|---:|---|
-| vga_hsync | 1 | 水平同步訊號 |
-| vga_vsync | 1 | 垂直同步訊號 |
-| vga_r[3:0] | 4 | 紅色色彩訊號 |
-| vga_g[3:0] | 4 | 綠色色彩訊號 |
-| vga_b[3:0] | 4 | 藍色色彩訊號 |
-
-## 使用腳位
-
-### Input
-
 | Signal | FPGA Pin | Description |
 |---|---|---|
 | clk | Y9 | 100 MHz 系統時脈 |
