@@ -1,5 +1,41 @@
 # BALL
 
+## 需求
+
+- 使用 8 顆 LED 顯示乒乓球移動的位置。
+- 使用 btn_l、btn_r 分別控制左右玩家擊球。
+- 球到達對方邊界時，玩家須在指定位置擊球，否則對方得分。
+- 一方得分後，透過 LED 顯示雙方分數，再返回等待發球狀態。
+- rst 為高準位時，重置遊戲及分數。
+
+## 分析
+
+- div_counter 計數 0～1,999,999，slow_clk 產生單週期更新脈衝（100 MHz 時約 50 Hz）。
+- FSM 包含 WAIT_SERVE、PLAYING、SHOW_SCORE 三個狀態。
+- ball_reg 為 10-bit 球位置暫存器，其中 8 bits 用於 LED 顯示。
+- dir 控制球的移動方向；score_l、score_r 分別記錄 4-bit 分數。
+- delay_cnt 控制分數顯示時間，顯示結束後返回 WAIT_SERVE。
+- led_out 依狀態顯示球位置或雙方分數。
+
+## 使用腳位
+
+| Signal | FPGA Pin | Description |
+|---|---|---|
+| clk | Y9 | 100 MHz 系統時脈 |
+| rst | F22 | 系統重置 |
+| btn_l | T18 | 左玩家擊球 |
+| btn_r | R16 | 右玩家擊球 |
+| led_out[0] | T22 | LED0 |
+| led_out[1] | T21 | LED1 |
+| led_out[2] | U22 | LED2 |
+| led_out[3] | U21 | LED3 |
+| led_out[4] | V22 | LED4 |
+| led_out[5] | W22 | LED5 |
+| led_out[6] | U19 | LED6 |
+| led_out[7] | U14 | LED7 |
+
+腳位參考既有 pingpong_top 專案 XDC；實際使用以本 Lab 的約束檔為準。
+
 ## 技術文件
 
 ### 架構圖
