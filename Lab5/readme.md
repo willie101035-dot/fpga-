@@ -1,5 +1,33 @@
 # BALL
-## 程式碼
+
+## 技術文件
+
+### 架構圖
+
+<img width="1889" height="723" alt="image" src="https://github.com/user-attachments/assets/bd7b520b-0939-4306-b193-4220ec21c444" />
+
+### breakdown
+
+<img width="1077" height="276" alt="image" src="https://github.com/user-attachments/assets/8a10929f-516f-440f-ac25-5443e35d7827" />
+
+### FSM
+
+<img width="819" height="427" alt="image" src="https://github.com/user-attachments/assets/7e63a01d-e490-44bc-8fc1-5dc2b5b669e6" />
+
+### AOV
+
+<img width="1012" height="163" alt="image" src="https://github.com/user-attachments/assets/bbf6824a-b685-40ef-ba40-6bbcd5a596d6" />
+
+### MSC
+
+<img width="1111" height="238" alt="image" src="https://github.com/user-attachments/assets/f162541f-6974-4b17-8dbb-6d0d4bd4cbfb" />
+
+### 波形圖
+
+<img width="1545" height="788" alt="image" src="https://github.com/user-attachments/assets/83a89cea-28c7-4899-952e-d9aa6dc83e39" />
+
+### pingpong_top
+
 ```vhdl
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
@@ -209,30 +237,7 @@ begin
 
 end Behavioral;
 ```
-## 波形圖
-<img width="1545" height="788" alt="image" src="https://github.com/user-attachments/assets/83a89cea-28c7-4899-952e-d9aa6dc83e39" />
-
-
-## 架構圖
-<img width="1889" height="723" alt="image" src="https://github.com/user-attachments/assets/bd7b520b-0939-4306-b193-4220ec21c444" />
-
-## break down
-<img width="1077" height="276" alt="image" src="https://github.com/user-attachments/assets/8a10929f-516f-440f-ac25-5443e35d7827" />
-
-## AOV
-<img width="1012" height="163" alt="image" src="https://github.com/user-attachments/assets/bbf6824a-b685-40ef-ba40-6bbcd5a596d6" />
-
-## fsm
-<img width="819" height="427" alt="image" src="https://github.com/user-attachments/assets/7e63a01d-e490-44bc-8fc1-5dc2b5b669e6" />
-
-## MSC
-<img width="1111" height="238" alt="image" src="https://github.com/user-attachments/assets/f162541f-6974-4b17-8dbb-6d0d4bd4cbfb" />
-
 
 ## FPGA板
 
 https://github.com/user-attachments/assets/afa30fea-e095-4231-be9e-871f9e086881
-
-
-
-
