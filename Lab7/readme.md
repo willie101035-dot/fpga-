@@ -1,4 +1,102 @@
 # 雙板單線通訊VGA+PingPong
+## 需求
+
+- 使用兩塊 FPGA 開發板進行雙人乒乓球遊戲。
+- 兩塊 FPGA 使用相同的 Bitstream，透過開關選擇 Master 或 Slave。
+- 使用一條 GPIO 訊號線進行半雙工雙向通訊。
+- 兩塊開發板同步顯示球、球拍及雙方分數。
+- 使用 HDMI 輸出 640 × 480、60 Hz 的遊戲畫面。
+- 球碰撞畫面邊界或球拍時進行反彈，出界時由對方獲得一分。
+- 透過 Checksum 驗證傳輸資料的正確性。
+- 採用一個 process 控制一個 signal 的 VHDL 設計方式。
+
+## 分析
+
+### 硬體架構分析
+
+- **top_module：** 負責整合各個 Module、時脈產生、角色選擇及 HDMI 輸出。
+- **sub_moudle_sync：** 產生水平與垂直同步訊號及像素座標。
+- **sub_moudle_game：** 負責球拍移動、球的碰撞判斷、分數計算及畫面生成。
+- **link_serial：** 負責 Master 與 Slave 之間的單線雙向通訊。
+- **uart_packet：** 負責 UART 封包編碼、傳送、接收及資料驗證。
+- **adv7511_init：** 透過 I²C 通訊設定 ADV7511 晶片，使 HDMI 正常輸出。
+
+### 通訊分析
+
+Master 負責計算遊戲狀態，將球拍位置、球的位置及分數組成 56-bit Payload 傳送至 Slave。Slave 接收到有效封包後，更新本地遊戲畫面，等待 12 個 bit 時間，再將自身的按鍵狀態回傳給 Master。
+
+通訊採用 UART 8N1 格式，傳輸速率為 50 kbaud，並使用 Open-drain 方式控制 GPIO，避免兩塊 FPGA 同時輸出不同電位造成訊號衝突。
+
+### 程式設計分析
+
+將各個訊號分配至獨立的 process，使每個 process 僅負責一個 signal，降低程式控制邏輯的複雜度，方便進行模擬、波形觀察、除錯及後續維護。
+## 使用腳位
+
+### 控制與通訊腳位
+
+| 訊號 | FPGA 腳位 | 功能 |
+|---|---|---|
+| clk | Y9 | 100 MHz 系統時脈 |
+| rst | P16 | 系統重置 |
+| btn_up | T18 | 球拍向上移動 |
+| btn_down | R16 | 球拍向下移動 |
+| role_sel | F22 | Master／Slave 選擇 |
+| link_io | AA11 | GPIO14 單線雙向通訊 |
+| link_led | T21 | 通訊狀態指示燈 |
+
+### HDMI 控制腳位
+
+| 訊號 | FPGA 腳位 | 功能 |
+|---|---|---|
+| hdmi_clk | W18 | 像素時脈 |
+| hdmi_hsync | V17 | 水平同步 |
+| hdmi_vsync | W17 | 垂直同步 |
+| hdmi_scl | AA18 | I2C 時脈 |
+| hdmi_sda | Y16 | I2C 資料 |
+| hdmi_ready | T22 | 初始化完成指示燈 |
+
+### HDMI 資料腳位
+
+| 訊號 | FPGA 腳位 | 訊號 | FPGA 腳位 |
+|---|---|---|---|
+| hdmi_d[0] | Y13 | hdmi_d[12] | V15 |
+| hdmi_d[1] | AA13 | hdmi_d[13] | U17 |
+| hdmi_d[2] | AA14 | hdmi_d[14] | V14 |
+| hdmi_d[3] | Y14 | hdmi_d[15] | V13 |
+| hdmi_d[4] | AB15 | hdmi_d[16] | AA21 |
+| hdmi_d[5] | AB16 | hdmi_d[17] | AB21 |
+| hdmi_d[6] | AA16 | hdmi_d[18] | Y20 |
+| hdmi_d[7] | AB17 | hdmi_d[19] | Y21 |
+| hdmi_d[8] | AA17 | hdmi_d[20] | AB19 |
+| hdmi_d[9] | Y15 | hdmi_d[21] | AB20 |
+| hdmi_d[10] | W13 | hdmi_d[22] | Y19 |
+| hdmi_d[11] | W15 | hdmi_d[23] | AA19 |
+
+### 雙板接線
+
+```mermaid
+flowchart LR
+    subgraph Master
+        A[GPIO14 - AA11]
+        B[GND]
+    end
+
+    subgraph Slave
+        C[GPIO14 - AA11]
+        D[GND]
+    end
+
+    A <-->|單線雙向通訊| C
+    B --- D
+```
+
+- Master：role_sel = 0
+- Slave：role_sel = 1
+- GPIO14：JA2 第 8 腳
+- I/O Standard：LVCMOS33
+- 通訊方式：Open-drain + Pull-up
+- 兩塊 FPGA 必須共地且 I/O 電壓相容。
+- FPGA 訊號腳位總數：37
 ## 技術文件
 
 ### 架構圖
