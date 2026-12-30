@@ -1,5 +1,31 @@
 # PWM 呼吸燈
 
+## 需求
+
+- 使用 PWM 控制 LED 亮度，實現呼吸燈效果。
+- 亮度由 0% 逐步增加至 100%，再逐步降低至 0%。
+- 每 4 個 PWM 週期調整一次亮度，每次調整 1%。
+- rst 為高準位時，LED 熄滅並重置計數器。
+
+## 分析
+
+- 系統時脈為 100 MHz，PWM 頻率約為 120 Hz。
+- FSM 包含 LED_ON、LED_OFF 兩個狀態，分別控制 LED 亮與暗的時間。
+- on_counter、off_counter 計算 PWM 高、低準位的持續時間。
+- hold_counter 計數 0～3，每完成 4 個 PWM 週期更新 duty_level。
+- direction 控制亮度增加或減少；到達 0% 或 100% 時反轉方向。
+- pwm_top 呼叫 pwm_fsm，對外輸出 pwm_out。
+
+## 使用腳位
+
+| Signal | FPGA Pin | Description |
+|---|---|---|
+| clk | Y9 | 100 MHz 系統時脈 |
+| rst | F22 | 系統重置 |
+| pwm_out | T22 | PWM LED 輸出 |
+
+腳位參考既有 PWM 專案 XDC；實際使用以本 Lab 的約束檔為準。
+
 ## 技術文件
 
 ### 架構圖
