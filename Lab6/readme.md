@@ -128,20 +128,6 @@ flowchart TD
     A --> G[p_render]
 ```
 
-### FSM
-
-```mermaid
-flowchart TD
-    WAIT_FRAME --> UPDATE: frame_ce = 1
-    UPDATE --> BOUNCE: 撞到上下邊界或球拍且未出界
-    UPDATE --> SCORE_P1: 右側出界
-    UPDATE --> SCORE_P2: 左側出界
-    UPDATE --> WAIT_FRAME: 正常移動
-    BOUNCE --> WAIT_FRAME: 更新位置與方向
-    SCORE_P1 --> WAIT_FRAME: 左方加分，球回中心
-    SCORE_P2 --> WAIT_FRAME: 右方加分，球回中心
-```
-
 ### AOV
 
 ```mermaid
